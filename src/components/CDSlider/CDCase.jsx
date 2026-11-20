@@ -34,37 +34,33 @@ export default function CDCase({
 }) {
   const offset = useTransform(pos, (p) => loopOffset(slot - p, count));
 
-  // When a case is opened (openness → 1) the shelf parts: side cases slide
-  // outward by `shift`, the centered case lifts toward you and fades away.
-  const x = useTransform(
-    [offset, openness],
-    ([d, o]) => xAt(d, step) + clamp(d * 3, -1, 1) * shift * o,
-  );
-  const y = useTransform([offset, openness], ([d, o]) => -H * 0.05 * o * centered(d));
-  const scale = useTransform(
-    [offset, openness],
-    ([d, o]) => scaleAt(Math.abs(d)) * (1 + 0.08 * o * centered(d)),
-  );
+  // When a case is opened (openness → 1) the shelf parts around the detail
+  // panel. The opened case joins the LEFT stack as its innermost case, so it
+  // and everything left of it move one slot further left; then both sides
+  // slide outward by `shift`.
+  const eff = useTransform([offset, openness], ([d, o]) => d - o * clamp(1 - d, 0, 1));
+  const xOf = (e, o) => xAt(e, step) + clamp(e * 3, -1, 1) * shift * o;
+
+  const x = useTransform([eff, openness], ([e, o]) => xOf(e, o));
+  // The opened case sits slightly raised so you can tell which one is open.
+  const y = useTransform([offset, openness], ([d, o]) => -H * 0.03 * o * centered(d));
+  const scale = useTransform(eff, (e) => scaleAt(Math.abs(e)));
   // While open, turn the parted cases to face the viewer straight on
   // (cancelling the perspective angle) so their covers don't swing into
   // the detail panel.
-  const rotateY = useTransform([offset, tilt, openness], ([d, t, o]) => {
-    const base = clamp(d * 5, -34, 34);
+  const rotateY = useTransform([eff, tilt, openness], ([e, t, o]) => {
+    const base = clamp(e * 5, -34, 34);
     if (o < 0.001) return base + t;
-    const xd = xAt(d, step) + clamp(d * 3, -1, 1) * shift * o;
-    const facing = (-Math.atan2(xd, perspective) * 180) / Math.PI;
+    const facing = (-Math.atan2(xOf(e, o), perspective) * 180) / Math.PI;
     return base * (1 - o) + facing * o + t;
   });
-  const opacity = useTransform(
-    [offset, openness],
-    ([d, o]) => (1 - smoothstep(fadeStart, fadeEnd, Math.abs(d))) * (1 - o * centered(d)),
-  );
-  const zIndex = useTransform(offset, (d) => 1000 - Math.round(Math.abs(d) * 10));
+  const opacity = useTransform(eff, (e) => 1 - smoothstep(fadeStart, fadeEnd, Math.abs(e)));
+  const zIndex = useTransform(eff, (e) => 1000 - Math.round(Math.abs(e) * 10));
   const dim = useTransform(
-    [offset, openness],
-    ([d, o]) => Math.min(0.5, Math.abs(d) * 0.07) + 0.25 * o * (1 - centered(d)),
+    [eff, offset, openness],
+    ([e, d, o]) => Math.min(0.5, Math.abs(e) * 0.07) + 0.25 * o * (1 - centered(d)),
   );
-  const visibility = useTransform(offset, (d) => (Math.abs(d) > fadeEnd + 0.2 ? "hidden" : "visible"));
+  const visibility = useTransform(eff, (e) => (Math.abs(e) > fadeEnd + 0.2 ? "hidden" : "visible"));
 
   const { theme } = item;
   const font = fontStyle(theme.font);

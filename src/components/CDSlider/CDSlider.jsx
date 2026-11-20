@@ -156,7 +156,10 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   const pick = (slot) => {
     const base = Math.round(target.current);
     const d = Math.round(loopOffset(slot - base, count));
-    if (d === 0) openActive();
+    if (d === 0) {
+      if (openRef.current) close(); // clicking the opened case closes it
+      else openActive();
+    }
     else {
       if (openRef.current) close();
       goTo(base + d);

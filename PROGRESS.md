@@ -13,7 +13,7 @@ Use this file to resume work in a new session: "read PROGRESS.md and continue".
   base rotation `d * 7` and fade `smoothstep(2.8, 6)` in `CDCase.jsx`; case depth `D = H * 0.85` (how much cover shows).
 - [x] **Open a CD → detail view** (user sketch: shelf parts left/right, title + 2×2 photos in the gap).
   Click the centered case (or Enter) → `open` state + `openness` spring in `CDSlider.jsx`.
-  Side cases slide out by `shift` and turn to face forward (so covers don't overlap the panel); the center case lifts and fades.
+  Side cases slide out by `shift` and turn to face forward (so covers don't overlap the panel). The opened case moves into the LEFT stack as its innermost case (via `eff` offset in CDCase.jsx), slightly raised; clicking it again closes.
   Panel: `src/components/CDSlider/ProjectDetail.jsx` (kind·year, title in the case's font, description, tags, 2×2 photos).
   Close: × button, Esc, click outside the panel, or click a side case (closes and slides to it). Scrolling/dragging is locked while open.
   Data: each shelf entry now has `description` + `photos` (TEMP: placeholder text + picsum.photos images).
