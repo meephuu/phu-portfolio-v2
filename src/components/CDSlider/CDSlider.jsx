@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AnimatePresence,
   useMotionValueEvent,
   useReducedMotion,
   useSpring,
@@ -7,6 +8,7 @@ import {
   useVelocity,
 } from "framer-motion";
 import CDCase from "./CDCase.jsx";
+import ProjectDetail from "./ProjectDetail.jsx";
 import { clamp, loopOffset, reachAt, wrap } from "./math.js";
 
 function useCaseSize() {
@@ -28,7 +30,7 @@ function useCaseSize() {
  *
  * Props
  * - items:          array of shelf entries (see src/data/shelf.js)
- * - onSelect(item): called when the centered case is clicked or Enter is pressed
+ * - onSelect(item): called when the centered case is opened (click or Enter)
  * - onActiveChange(item, index): called when a new case reaches the center
  */
 export default function CDSlider({ items, onSelect, onActiveChange, className = "" }) {
@@ -36,6 +38,7 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   const { W, H, vw } = useCaseSize();
   const D = Math.round(H * 0.85); // case depth = cover width
   const step = W * 1.4; // center-to-center distance at full size
+  const perspective = H * 2.4;
 
   // Show up to ~6 cases per side (fewer on narrow screens), fading out
   // over the last couple of slots.
@@ -76,6 +79,23 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
 
   const stepBy = useCallback((dir) => goTo(Math.round(target.current) + dir), [goTo]);
 
+  // ── Open / detail view ───────────────────────────────────
+  // Clicking the centered case opens it: the shelf parts and the detail
+  // panel appears in the gap.
+  const [open, setOpen] = useState(false);
+  const openRef = useRef(false);
+  const openness = useSpring(
+    0,
+    reduceMotion ? { stiffness: 500, damping: 60 } : { stiffness: 120, damping: 20 },
+  );
+  useEffect(() => {
+    openRef.current = open;
+    openness.set(open ? 1 : 0);
+  }, [open, openness]);
+
+  const panelW = Math.round(clamp(vw * 0.46, 280, 640));
+  const shift = Math.max(0, panelW / 2 + W * 1.1 - step);
+
   // ── Active item ──────────────────────────────────────────
   const [active, setActive] = useState(0);
   useMotionValueEvent(pos, "change", (p) => {
@@ -97,6 +117,7 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
     const el = rootRef.current;
     let snapTimer;
     const onWheel = (e) => {
+      if (openRef.current) return;
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
       const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -122,11 +143,24 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   // ── Drag (mouse + touch) with momentum ───────────────────
   const drag = useRef(null);
 
+  const openActive = () => {
+    setOpen(true);
+    onSelect?.(items[active]);
+  };
+
+  const close = () => {
+    setOpen(false);
+    rootRef.current?.focus({ preventScroll: true });
+  };
+
   const pick = (slot) => {
     const base = Math.round(target.current);
     const d = Math.round(loopOffset(slot - base, count));
-    if (d === 0) onSelect?.(slots[slot]);
-    else goTo(base + d);
+    if (d === 0) openActive();
+    else {
+      if (openRef.current) close();
+      goTo(base + d);
+    }
   };
 
   const onPointerDown = (e) => {
@@ -140,13 +174,14 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
       lastT: e.timeStamp,
       v: 0,
       moved: false,
+      locked: openRef.current, // no dragging while a case is open
       slot: slotEl ? Number(slotEl.dataset.slot) : null,
     };
   };
 
   const onPointerMove = (e) => {
     const g = drag.current;
-    if (!g || g.id !== e.pointerId) return;
+    if (!g || g.id !== e.pointerId || g.locked) return;
     const dx = e.clientX - g.startX;
     if (!g.moved && Math.abs(dx) > 5) {
       g.moved = true;
@@ -168,6 +203,7 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
     drag.current = null;
     if (!g.moved) {
       if (g.slot !== null) pick(g.slot);
+      else if (g.locked) close(); // click outside the panel
       return;
     }
     // Throw: carry the release velocity a little further, then snap.
@@ -176,9 +212,16 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   };
 
   const onKeyDown = (e) => {
+    if (open) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+      return;
+    }
     if (e.key === "ArrowRight" || e.key === "ArrowDown") stepBy(1);
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") stepBy(-1);
-    else if (e.key === "Enter" || e.key === " ") onSelect?.(items[active]);
+    else if (e.key === "Enter" || e.key === " ") openActive();
     else return;
     e.preventDefault();
   };
@@ -198,7 +241,7 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
       className={`relative w-full select-none outline-none ${className}`}
       style={{
         height: H * 1.25,
-        perspective: H * 2.4,
+        perspective,
         touchAction: "pan-y",
         maskImage: "linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent)",
         WebkitMaskImage: "linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent)",
@@ -223,6 +266,9 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
           count={count}
           pos={pos}
           tilt={tilt}
+          openness={openness}
+          shift={shift}
+          perspective={perspective}
           W={W}
           H={H}
           D={D}
@@ -231,6 +277,18 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
           fadeEnd={fadeEnd}
         />
       ))}
+
+      <AnimatePresence>
+        {open && (
+          <ProjectDetail
+            key={items[active].id}
+            item={items[active]}
+            width={panelW}
+            height={H}
+            onClose={close}
+          />
+        )}
+      </AnimatePresence>
 
       {/* screen-reader list */}
       <ul className="sr-only">

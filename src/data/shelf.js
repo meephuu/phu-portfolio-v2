@@ -5,10 +5,21 @@
 // theme.paper: background of the printed insert (any CSS background)
 // theme.ink:   text color on the insert
 // mark:        "wave" | "circle" | "star" | "dot" | "none"
+// description: short text shown in the detail panel
+// photos:      up to 4 image URLs for the detail grid (temp: picsum placeholders)
+
+const TEMP_DESC =
+  "Placeholder description. One or two sentences about what this is, why it was made and what was interesting about building it.";
+
+// Temporary stock photos until real screenshots exist.
+const tempPhotos = (id) =>
+  [1, 2, 3, 4].map((n) => `https://picsum.photos/seed/${id}-${n}/800/500`);
 
 export const shelf = [
   {
     id: "daylight",
+    description: TEMP_DESC,
+    photos: tempPhotos("daylight"),
     kind: "project",
     title: "Daylight",
     subtitle: "phu.",
@@ -19,6 +30,8 @@ export const shelf = [
   },
   {
     id: "github-wrapped",
+    description: TEMP_DESC,
+    photos: tempPhotos("github-wrapped"),
     kind: "project",
     title: "github wrapped",
     subtitle: "phu.",
@@ -29,6 +42,8 @@ export const shelf = [
   },
   {
     id: "munchy",
+    description: TEMP_DESC,
+    photos: tempPhotos("munchy"),
     kind: "project",
     title: "Munchy",
     subtitle: "phu.",
@@ -43,6 +58,8 @@ export const shelf = [
   },
   {
     id: "vision",
+    description: TEMP_DESC,
+    photos: tempPhotos("vision"),
     kind: "project",
     title: "vision",
     subtitle: "phu.",
@@ -57,6 +74,8 @@ export const shelf = [
   },
   {
     id: "react",
+    description: TEMP_DESC,
+    photos: tempPhotos("react"),
     kind: "skill",
     title: "React",
     subtitle: "skill",
@@ -67,6 +86,8 @@ export const shelf = [
   },
   {
     id: "warm-up-valo",
+    description: TEMP_DESC,
+    photos: tempPhotos("warm-up-valo"),
     kind: "project",
     title: "warm up",
     subtitle: "valo.",
@@ -77,6 +98,8 @@ export const shelf = [
   },
   {
     id: "pvz",
+    description: TEMP_DESC,
+    photos: tempPhotos("pvz"),
     kind: "project",
     title: "pvz",
     subtitle: "phu.",
@@ -91,6 +114,8 @@ export const shelf = [
   },
   {
     id: "figma",
+    description: TEMP_DESC,
+    photos: tempPhotos("figma"),
     kind: "skill",
     title: "Figma",
     subtitle: "skill",
@@ -101,6 +126,8 @@ export const shelf = [
   },
   {
     id: "webapp-prac",
+    description: TEMP_DESC,
+    photos: tempPhotos("webapp-prac"),
     kind: "project",
     title: "webapp prac",
     subtitle: "phu.",

@@ -11,9 +11,21 @@ Use this file to resume work in a new session: "read PROGRESS.md and continue".
   Files: `src/components/CDSlider/{CDSlider,CDCase,Mark}.jsx`, `math.js`; styles in `src/index.css`; test page `src/pages/Home.jsx`.
   Tuning knobs: spring `stiffness/damping` and tilt `-v * 3.2` in `CDSlider.jsx`; size curve `scaleAt` / spacing `xAt` in `math.js`;
   base rotation `d * 7` and fade `smoothstep(2.8, 6)` in `CDCase.jsx`; case depth `D = H * 0.85` (how much cover shows).
+- [x] **Open a CD → detail view** (user sketch: shelf parts left/right, title + 2×2 photos in the gap).
+  Click the centered case (or Enter) → `open` state + `openness` spring in `CDSlider.jsx`.
+  Side cases slide out by `shift` and turn to face forward (so covers don't overlap the panel); the center case lifts and fades.
+  Panel: `src/components/CDSlider/ProjectDetail.jsx` (kind·year, title in the case's font, description, tags, 2×2 photos).
+  Close: × button, Esc, click outside the panel, or click a side case (closes and slides to it). Scrolling/dragging is locked while open.
+  Data: each shelf entry now has `description` + `photos` (TEMP: placeholder text + picsum.photos images).
+  Shared type styles moved to `src/components/CDSlider/fonts.js`.
 - Dev server: `npm run dev -- --port 5191` (the preview pane's launch config kept starting another project, so it's started by hand).
 
-## Waiting on user feedback about the slider feel, then: rest of site design
+## Ideas not done yet
+- Arrow keys while open could switch to the next project without closing.
+- Photo click → lightbox; "live / repo" links in the panel.
+- Mobile layout for the open state (panel is nearly full width; side cases get pushed off-screen).
+
+## Waiting on user feedback, then: rest of site design
 
 ## Original brief: "CD Slider" component
 Goal (from user's refs: CD jewel-case spines on a shelf):

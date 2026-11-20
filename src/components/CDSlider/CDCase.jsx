@@ -1,28 +1,10 @@
 import { motion, useTransform } from "framer-motion";
 import Mark from "./Mark.jsx";
+import { fontStyle } from "./fonts.js";
 import { clamp, loopOffset, scaleAt, smoothstep, xAt } from "./math.js";
 
-const FONTS = {
-  hand: { fontFamily: "'Caveat', cursive", fontWeight: 500, scale: 0.5 },
-  serif: { fontFamily: "'Instrument Serif', serif", fontStyle: "italic", scale: 0.48 },
-  grotesk: {
-    fontFamily: "'Bricolage Grotesque', sans-serif",
-    fontWeight: 700,
-    letterSpacing: "-0.02em",
-    scale: 0.4,
-  },
-  mono: {
-    fontFamily: "'JetBrains Mono', monospace",
-    textTransform: "uppercase",
-    letterSpacing: "0.35em",
-    scale: 0.2,
-  },
-};
-
-const fontStyle = (key) => {
-  const { scale, ...css } = FONTS[key] ?? FONTS.grotesk;
-  return { css, scale };
-};
+// 1 for the centered case, 0 once it's half a slot away.
+const centered = (d) => 1 - clamp(Math.abs(d) * 2, 0, 1);
 
 // Clear plastic gloss that sits on top of every printed insert.
 const GLOSS =
@@ -34,15 +16,54 @@ const GLOSS =
  * the back cover the left side. All transforms are derived from the shared
  * slider position so nothing re-renders while scrolling.
  */
-export default function CDCase({ item, slot, count, pos, tilt, W, H, D, step, fadeStart, fadeEnd }) {
+export default function CDCase({
+  item,
+  slot,
+  count,
+  pos,
+  tilt,
+  openness,
+  shift,
+  perspective,
+  W,
+  H,
+  D,
+  step,
+  fadeStart,
+  fadeEnd,
+}) {
   const offset = useTransform(pos, (p) => loopOffset(slot - p, count));
 
-  const x = useTransform(offset, (d) => xAt(d, step));
-  const scale = useTransform(offset, (d) => scaleAt(Math.abs(d)));
-  const rotateY = useTransform([offset, tilt], ([d, t]) => clamp(d * 5, -34, 34) + t);
-  const opacity = useTransform(offset, (d) => 1 - smoothstep(fadeStart, fadeEnd, Math.abs(d)));
+  // When a case is opened (openness → 1) the shelf parts: side cases slide
+  // outward by `shift`, the centered case lifts toward you and fades away.
+  const x = useTransform(
+    [offset, openness],
+    ([d, o]) => xAt(d, step) + clamp(d * 3, -1, 1) * shift * o,
+  );
+  const y = useTransform([offset, openness], ([d, o]) => -H * 0.05 * o * centered(d));
+  const scale = useTransform(
+    [offset, openness],
+    ([d, o]) => scaleAt(Math.abs(d)) * (1 + 0.08 * o * centered(d)),
+  );
+  // While open, turn the parted cases to face the viewer straight on
+  // (cancelling the perspective angle) so their covers don't swing into
+  // the detail panel.
+  const rotateY = useTransform([offset, tilt, openness], ([d, t, o]) => {
+    const base = clamp(d * 5, -34, 34);
+    if (o < 0.001) return base + t;
+    const xd = xAt(d, step) + clamp(d * 3, -1, 1) * shift * o;
+    const facing = (-Math.atan2(xd, perspective) * 180) / Math.PI;
+    return base * (1 - o) + facing * o + t;
+  });
+  const opacity = useTransform(
+    [offset, openness],
+    ([d, o]) => (1 - smoothstep(fadeStart, fadeEnd, Math.abs(d))) * (1 - o * centered(d)),
+  );
   const zIndex = useTransform(offset, (d) => 1000 - Math.round(Math.abs(d) * 10));
-  const dim = useTransform(offset, (d) => Math.min(0.5, Math.abs(d) * 0.07));
+  const dim = useTransform(
+    [offset, openness],
+    ([d, o]) => Math.min(0.5, Math.abs(d) * 0.07) + 0.25 * o * (1 - centered(d)),
+  );
   const visibility = useTransform(offset, (d) => (Math.abs(d) > fadeEnd + 0.2 ? "hidden" : "visible"));
 
   const { theme } = item;
@@ -59,6 +80,7 @@ export default function CDCase({ item, slot, count, pos, tilt, W, H, D, step, fa
         marginLeft: -W / 2,
         marginTop: -H / 2,
         x,
+        y,
         scale,
         rotateY,
         opacity,
