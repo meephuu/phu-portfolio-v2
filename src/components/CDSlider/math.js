@@ -26,13 +26,30 @@ const erf = (x) => {
   return s * y;
 };
 
-// Size of a case at distance `a` from the center: a soft bell curve that
-// bottoms out at 45%, giving the arc shape from the sketch.
-export const scaleAt = (a) => 0.45 + 0.55 * Math.exp(-0.09 * a * a);
+// Size curve: a soft bell that bottoms out at MIN_SCALE.
+// Smaller FALLOFF = cases stay big further from the center (wider shelf).
+const MIN_SCALE = 0.42;
+const FALLOFF = 0.03;
+const K = Math.sqrt(FALLOFF);
+const ERF_COEF = ((1 - MIN_SCALE) * Math.sqrt(Math.PI)) / (2 * K);
+
+export const scaleAt = (a) => MIN_SCALE + (1 - MIN_SCALE) * Math.exp(-FALLOFF * a * a);
 
 // Horizontal position: the integral of scaleAt, so cases pack tighter
 // as they shrink and the gaps stay proportional. Slope is exactly 1 at center.
 export const xAt = (d, step) => {
   const a = Math.abs(d);
-  return Math.sign(d) * step * (0.45 * a + 1.6248 * erf(0.3 * a));
+  return Math.sign(d) * step * (MIN_SCALE * a + ERF_COEF * erf(K * a));
+};
+
+// How many slots from center until a case reaches `px` from the middle.
+export const reachAt = (px, step) => {
+  let lo = 0;
+  let hi = 60;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (xAt(mid, step) < px) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 };

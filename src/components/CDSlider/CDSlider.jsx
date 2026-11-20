@@ -7,16 +7,12 @@ import {
   useVelocity,
 } from "framer-motion";
 import CDCase from "./CDCase.jsx";
-import { clamp, loopOffset, wrap } from "./math.js";
-
-// Fewer slots than this and the loop would show the same case twice on screen,
-// so short lists are repeated to fill the ring.
-const MIN_SLOTS = 15;
+import { clamp, loopOffset, reachAt, wrap } from "./math.js";
 
 function useCaseSize() {
   const measure = () => {
     const H = Math.round(clamp(window.innerHeight * 0.62, 300, 600));
-    return { H, W: Math.round(H * 0.105) };
+    return { H, W: Math.round(H * 0.105), vw: window.innerWidth };
   };
   const [size, setSize] = useState(measure);
   useEffect(() => {
@@ -37,14 +33,22 @@ function useCaseSize() {
  */
 export default function CDSlider({ items, onSelect, onActiveChange, className = "" }) {
   const reduceMotion = useReducedMotion();
-  const { W, H } = useCaseSize();
+  const { W, H, vw } = useCaseSize();
   const D = Math.round(H * 0.85); // case depth = cover width
-  const step = W * 1.34; // center-to-center distance at full size
+  const step = W * 1.4; // center-to-center distance at full size
 
+  // Fill the whole width: cases keep going until they reach the screen edge,
+  // fading out over the last few slots.
+  const fadeEnd = Math.max(4, reachAt(vw * 0.52, step));
+  const fadeStart = Math.max(2, fadeEnd - 3);
+
+  // Enough slots that the loop never shows the same case twice on screen;
+  // short lists are repeated to fill the ring.
+  const minSlots = 2 * Math.ceil(fadeEnd) + 3;
   const slots = useMemo(() => {
-    const reps = Math.max(1, Math.ceil(MIN_SLOTS / items.length));
+    const reps = Math.max(1, Math.ceil(minSlots / items.length));
     return Array.from({ length: items.length * reps }, (_, i) => items[i % items.length]);
-  }, [items]);
+  }, [items, minSlots]);
   const count = slots.length;
 
   // `target` is where we want to be; `pos` springs toward it.
@@ -195,8 +199,8 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
         height: H * 1.25,
         perspective: H * 2.4,
         touchAction: "pan-y",
-        maskImage: "linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent)",
-        WebkitMaskImage: "linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent)",
+        maskImage: "linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent)",
+        WebkitMaskImage: "linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent)",
       }}
     >
       {/* soft floor light under the centered case */}
@@ -222,6 +226,8 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
           H={H}
           D={D}
           step={step}
+          fadeStart={fadeStart}
+          fadeEnd={fadeEnd}
         />
       ))}
 

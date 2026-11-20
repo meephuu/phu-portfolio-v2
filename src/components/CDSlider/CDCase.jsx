@@ -34,16 +34,16 @@ const GLOSS =
  * the back cover the left side. All transforms are derived from the shared
  * slider position so nothing re-renders while scrolling.
  */
-export default function CDCase({ item, slot, count, pos, tilt, W, H, D, step }) {
+export default function CDCase({ item, slot, count, pos, tilt, W, H, D, step, fadeStart, fadeEnd }) {
   const offset = useTransform(pos, (p) => loopOffset(slot - p, count));
 
   const x = useTransform(offset, (d) => xAt(d, step));
   const scale = useTransform(offset, (d) => scaleAt(Math.abs(d)));
-  const rotateY = useTransform([offset, tilt], ([d, t]) => clamp(d * 7, -34, 34) + t);
-  const opacity = useTransform(offset, (d) => 1 - smoothstep(2.8, 6, Math.abs(d)));
+  const rotateY = useTransform([offset, tilt], ([d, t]) => clamp(d * 5, -34, 34) + t);
+  const opacity = useTransform(offset, (d) => 1 - smoothstep(fadeStart, fadeEnd, Math.abs(d)));
   const zIndex = useTransform(offset, (d) => 1000 - Math.round(Math.abs(d) * 10));
-  const dim = useTransform(offset, (d) => Math.min(0.5, Math.abs(d) * 0.11));
-  const visibility = useTransform(offset, (d) => (Math.abs(d) > 6.2 ? "hidden" : "visible"));
+  const dim = useTransform(offset, (d) => Math.min(0.5, Math.abs(d) * 0.07));
+  const visibility = useTransform(offset, (d) => (Math.abs(d) > fadeEnd + 0.2 ? "hidden" : "visible"));
 
   const { theme } = item;
   const font = fontStyle(theme.font);

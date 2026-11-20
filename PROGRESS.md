@@ -6,6 +6,7 @@ Use this file to resume work in a new session: "read PROGRESS.md and continue".
 - [x] Project scaffold: Vite 8 + React 19 + Tailwind v4 + React Router 7 + Framer Motion + Lucide (same stack as v1). Builds and lints clean.
 - [x] `src/data/shelf.js`: placeholder CD entries (projects + skills) with theme (paper, ink, font, mark) and tags.
 
+- [x] Slider widened: cases fill the full screen width (count adapts to viewport via `reachAt` in math.js; flatter `FALLOFF`).
 - [x] **CD Slider v1 built and checked in the browser** (wheel, drag + fling, loop and click all work; no console errors).
   Files: `src/components/CDSlider/{CDSlider,CDCase,Mark}.jsx`, `math.js`; styles in `src/index.css`; test page `src/pages/Home.jsx`.
   Tuning knobs: spring `stiffness/damping` and tilt `-v * 3.2` in `CDSlider.jsx`; size curve `scaleAt` / spacing `xAt` in `math.js`;
