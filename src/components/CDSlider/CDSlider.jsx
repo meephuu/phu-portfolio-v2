@@ -37,10 +37,11 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   const D = Math.round(H * 0.85); // case depth = cover width
   const step = W * 1.4; // center-to-center distance at full size
 
-  // Fill the whole width: cases keep going until they reach the screen edge,
-  // fading out over the last few slots.
-  const fadeEnd = Math.max(4, reachAt(vw * 0.52, step));
-  const fadeStart = Math.max(2, fadeEnd - 3);
+  // Show up to ~6 cases per side (fewer on narrow screens), fading out
+  // over the last couple of slots.
+  const MAX_REACH = 6.6;
+  const fadeEnd = clamp(reachAt(vw * 0.5, step), 4, MAX_REACH);
+  const fadeStart = Math.max(2, fadeEnd - 2.4);
 
   // Enough slots that the loop never shows the same case twice on screen;
   // short lists are repeated to fill the ring.
