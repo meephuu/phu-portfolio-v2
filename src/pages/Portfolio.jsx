@@ -21,16 +21,6 @@ import { shelf } from "../data/shelf.js";
 const LINK_ID = "work";
 const LINK_INDEX = sections.findIndex((s) => s.id === LINK_ID);
 
-// DEV ONLY: a switch (bottom right) to compare the transition styles in
-// flight.js. The choice is remembered in localStorage. Production always uses
-// DEFAULT_STYLE.
-const STYLE_KEY = "cd-transition-style";
-const initialStyle = () => {
-  if (!import.meta.env.DEV) return DEFAULT_STYLE;
-  const saved = localStorage.getItem(STYLE_KEY);
-  return saved in STYLES ? saved : DEFAULT_STYLE;
-};
-
 // "Drawn but invisible". The browser skips drawing a layer at opacity 0, so
 // the first frame it became visible had to draw every case face at once: a
 // visible hitch in the middle of the flight. At 0.001 the page is drawn, but
@@ -105,14 +95,13 @@ export default function Portfolio() {
   const homeRef = useRef(null);
   const shelfRef = useRef(null);
 
-  const [style, setStyle] = useState(initialStyle);
-  const styleRef = useRef(style);
   const reduceRef = useRef(reduceMotion);
+  // Project to open once the shelf is reached (a home-page project row puts
+  // its id in the link state, see SectionContent.jsx).
+  const openIdRef = useRef(null);
   useEffect(() => {
     reduceRef.current = reduceMotion;
-    styleRef.current = style;
-    if (import.meta.env.DEV) localStorage.setItem(STYLE_KEY, style);
-  }, [reduceMotion, style]);
+  }, [reduceMotion]);
 
   // ── home → shelf ─────────────────────────────────────────
   const toShelf = async () => {
@@ -141,7 +130,7 @@ export default function Portfolio() {
         spine: shelf.find((s) => s.id === LINK_ID),
         total: sections.length,
       };
-      const st = styleRef.current;
+      const st = DEFAULT_STYLE;
       const fades = fadesOf(st);
       startPan(f, st);
       place(mv, f, "in", st);
@@ -162,6 +151,11 @@ export default function Portfolio() {
     setHiddenId(null);
     setChrome(true);
     shelfApi.focus();
+
+    // Came from a project row on the home page → slide to it and open it.
+    const openId = openIdRef.current;
+    openIdRef.current = null;
+    if (openId) await shelfApi.openId(openId);
   };
 
   // ── shelf → home ─────────────────────────────────────────
@@ -194,7 +188,7 @@ export default function Portfolio() {
         spine: shelf.find((s) => s.id === LINK_ID),
         total: sections.length,
       };
-      const st = styleRef.current;
+      const st = DEFAULT_STYLE;
       const fades = fadesOf(st);
       startPan(f, st);
       place(mv, f, "out", st);
@@ -249,6 +243,9 @@ export default function Portfolio() {
       }, TIDY_DELAY);
     };
   });
+  useEffect(() => {
+    openIdRef.current = view === "shelf" ? (location.state?.open ?? null) : null;
+  }, [view, location.state]);
   useEffect(() => {
     wanted.current = view;
     if (settled.current !== view) runRef.current();
@@ -307,34 +304,6 @@ export default function Portfolio() {
         </motion.div>
       )}
       {flight && <FlyingCD mv={mv} flight={flight} />}
-      {import.meta.env.DEV && <StyleSwitch value={style} onChange={setStyle} />}
     </>
-  );
-}
-
-/** DEV ONLY: pick which transition style plays (see STYLES in flight.js). */
-function StyleSwitch({ value, onChange }) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Transition style (dev only)"
-      className="fixed bottom-4 right-4 z-[60] flex items-center gap-1 rounded-full bg-white/5 p-1 font-mono text-[11px] uppercase tracking-[0.15em] ring-1 ring-white/15 backdrop-blur"
-    >
-      <span className="px-2 text-white/40">dev · transition</span>
-      {Object.keys(STYLES).map((key) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          onClick={() => onChange(key)}
-          className={`rounded-full px-3 py-1 transition-colors ${
-            value === key ? "bg-white text-black" : "text-white/60 hover:text-white"
-          }`}
-        >
-          {key}
-        </button>
-      ))}
-    </div>
   );
 }

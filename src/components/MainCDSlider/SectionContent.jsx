@@ -1,8 +1,26 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { fontStyle } from "../CDSlider/fonts.js";
+import { shelf } from "../../data/shelf.js";
 
 const ease = [0.22, 1, 0.36, 1];
+
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The first `n` projects / experiences on the shelf, as list entries. Each
+// links to the shelf page, which then opens that project (state.open, see
+// Portfolio.jsx).
+const shelfEntries = (n) =>
+  shelf
+    .filter((it) => it.kind !== "section")
+    .slice(0, n)
+    .map((it) => ({
+      title: it.title,
+      meta: it.year,
+      note: it.tagline ?? capitalize(it.kind),
+      to: "/shelf",
+      state: { fromHome: true, open: it.id },
+    }));
 
 const list = {
   enter: {},
@@ -31,6 +49,7 @@ const label = "font-mono text-[11px] uppercase tracking-[0.2em] text-white/45";
 /** The text shown beside the centered CD. */
 export default function SectionContent({ item, total, dir, vertical }) {
   const { content, cover } = item;
+  const entries = content.shelfPreview ? shelfEntries(content.shelfPreview) : content.entries;
   const font = fontStyle(cover.font);
   const custom = { dir, vertical };
   // Mono covers use tiny tracked-out caps; too wide for a big heading.
@@ -118,17 +137,34 @@ export default function SectionContent({ item, total, dir, vertical }) {
         </motion.div>
       ))}
 
-      {content.entries?.length > 0 && (
+      {entries?.length > 0 && (
         <motion.ul variants={rise} custom={custom} className="mt-6 divide-y divide-white/10 border-y border-white/10">
-          {content.entries.map((e) => (
-            <li key={e.title} className="flex items-baseline justify-between gap-4 py-2.5">
-              <div className="min-w-0">
-                <div className="truncate text-white">{e.title}</div>
-                <div className="text-xs text-white/45">{e.note}</div>
-              </div>
-              <span className="shrink-0 font-mono text-xs text-white/55">{e.meta}</span>
-            </li>
-          ))}
+          {entries.map((e) => {
+            const row = (
+              <>
+                <div className="min-w-0">
+                  <div className="truncate text-white">{e.title}</div>
+                  <div className="text-xs text-white/45">{e.note}</div>
+                </div>
+                <span className="shrink-0 font-mono text-xs text-white/55">{e.meta}</span>
+              </>
+            );
+            return (
+              <li key={e.title}>
+                {e.to ? (
+                  <Link
+                    to={e.to}
+                    state={e.state}
+                    className="-mx-2 flex items-baseline justify-between gap-4 rounded-md px-2 py-2.5 outline-none transition-colors hover:bg-white/[0.05] focus-visible:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-white/40"
+                  >
+                    {row}
+                  </Link>
+                ) : (
+                  <div className="flex items-baseline justify-between gap-4 py-2.5">{row}</div>
+                )}
+              </li>
+            );
+          })}
         </motion.ul>
       )}
     </motion.div>

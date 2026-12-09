@@ -3,6 +3,7 @@ import { motion, useTransform } from "framer-motion";
 import Mark from "./Mark.jsx";
 import SpineFace from "./SpineFace.jsx";
 import { fontStyle } from "./fonts.js";
+import TitleText from "./TitleText.jsx";
 import { clamp, loopOffset, scaleAt, smoothstep, xAt } from "./math.js";
 
 // 1 for the centered case, 0 once it's half a slot away.
@@ -131,11 +132,17 @@ function CDCase({
           >
             <div className="paper-grain absolute inset-0" />
             <div className="relative flex h-full flex-col justify-between p-[7%]">
-              <div style={{ fontSize: D * 0.13, lineHeight: 0.95, ...font.css }}>
-                {item.title}
+              <div
+                style={{
+                  fontSize: D * (item.title.length > 20 ? 0.085 : 0.13) * (theme.titleScale ?? 1),
+                  lineHeight: 0.95,
+                  ...font.css,
+                }}
+              >
+                <TitleText text={item.title} accent={theme.accent} parts={item.titleParts} />
               </div>
               <div className="flex items-end justify-between">
-                <Mark type={item.mark} size={D * 0.14} />
+                <Mark type={item.mark} logo={item.logo} size={D * 0.14} />
                 <span
                   style={{
                     fontFamily: "'JetBrains Mono', monospace",

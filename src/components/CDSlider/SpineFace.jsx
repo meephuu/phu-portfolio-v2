@@ -1,11 +1,12 @@
 import Mark from "./Mark.jsx";
 import { fontStyle } from "./fonts.js";
+import TitleText from "./TitleText.jsx";
 
 // Clear plastic gloss that sits on top of every printed insert.
 const GLOSS =
   "linear-gradient(90deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 16%, rgba(255,255,255,0) 70%, rgba(255,255,255,.14) 84%, rgba(255,255,255,0) 100%)";
 
-const CODES = { skill: "SK", project: "PJ" };
+const CODES = { skill: "SK", project: "PJ", experience: "EX" };
 
 /**
  * What's printed on (and over) a case's spine: the paper insert, hinge caps
@@ -51,28 +52,40 @@ export default function SpineFace({ item, W, H }) {
             className="flex flex-1 items-center gap-[0.35em] whitespace-nowrap"
             style={{
               writingMode: "vertical-rl",
-              fontSize: W * font.scale,
+              fontSize: W * font.scale * (theme.titleScale ?? 1),
               lineHeight: 1,
               paddingBlock: W * 0.3,
               ...font.css,
             }}
           >
-            <span>{item.title}</span>
+            <span>
+              <TitleText text={item.spine ?? item.title} accent={theme.accent} parts={item.titleParts} />
+            </span>
             {item.subtitle && (
               <span style={{ fontSize: "0.42em", opacity: 0.7 }}>{item.subtitle}</span>
             )}
           </div>
 
           <div className="flex flex-col items-center" style={{ gap: W * 0.16 }}>
-            <Mark type={item.mark} size={W * 0.42} />
+            <Mark type={item.mark} logo={item.logo} size={W * 0.42} />
+            {/* a range ("2025–2026") is stacked, it's too wide for the spine */}
             <span
+              className="flex flex-col items-center"
               style={{
                 fontFamily: "'JetBrains Mono', monospace",
                 fontSize: W * 0.14,
+                lineHeight: 1.15,
                 opacity: 0.8,
               }}
             >
-              {item.year}
+              {String(item.year)
+                .split("–")
+                .map((part, i) => (
+                  <span key={i} className="flex flex-col items-center">
+                    {i > 0 && <span style={{ opacity: 0.55, lineHeight: 0.9 }}>–</span>}
+                    {part}
+                  </span>
+                ))}
             </span>
           </div>
         </div>

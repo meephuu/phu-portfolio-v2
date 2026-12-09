@@ -32,7 +32,7 @@ function useCaseSize() {
  * - onSelect(item): called when the centered case is opened (click or Enter)
  * - onActiveChange(item, index): called when a new case reaches the center
  * - ghostId:        id of an item to hide (the page transition draws its own copy)
- * - ref:            { gap, getSlot, jumpTo, focusId, focus } for the page transition
+ * - ref:            { gap, getSlot, jumpTo, focusId, openId, focus } for the page transition
  *
  * - onSection(item): the centered "section" case was clicked (or Enter pressed)
  *
@@ -269,6 +269,15 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
         };
         requestAnimationFrame(check);
       });
+    },
+    /** Slide to this item, then open it (shows its detail panel). */
+    async openId(id) {
+      await this.focusId(id);
+      const item = items.find((it) => it.id === id);
+      if (item && canOpen(item)) {
+        setOpen(true);
+        onSelect?.(item);
+      }
     },
     focus() {
       rootRef.current?.focus({ preventScroll: true });

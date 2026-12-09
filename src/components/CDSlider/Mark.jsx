@@ -1,5 +1,18 @@
-// Small logo marks printed on the inserts.
-export default function Mark({ type, size = 16, color = "currentColor" }) {
+// Small logo marks printed on the inserts. A project with its own app logo
+// (item.logo, an imported image) shows that instead of a drawn mark.
+export default function Mark({ type, logo, size = 16, color = "currentColor" }) {
+  if (logo) {
+    return (
+      <img
+        src={logo}
+        alt=""
+        aria-hidden
+        draggable={false}
+        style={{ width: size, height: size, objectFit: "contain" }}
+      />
+    );
+  }
+
   const common = {
     width: size,
     height: size,

@@ -34,14 +34,6 @@ export default function Shelf({ ref, ghostId, chrome, onBack }) {
         Home
       </motion.button>
 
-      <motion.p
-        {...fade}
-        initial={false}
-        className="mb-2 font-mono text-[11px] uppercase tracking-[0.3em] text-white/40"
-      >
-        scroll · drag · arrow keys
-      </motion.p>
-
       <CDSlider
         ref={ref}
         items={shelf}

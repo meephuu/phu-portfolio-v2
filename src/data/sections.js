@@ -102,13 +102,12 @@ export const sections = [
     },
     content: {
       heading: "Projects & Experience",
-      body: [LOREM],
-      entries: [
-        { title: "Daylight", meta: "2026", note: "Project · placeholder" },
-        { title: "github wrapped", meta: "2025", note: "Project · placeholder" },
-        { title: "Munchy", meta: "2025", note: "Project · placeholder" },
-        { title: "Role title", meta: "2024", note: "Company · placeholder" },
+      body: [
+        "A collection of projects I’ve built through experimentation, learning, and hands-on experience.",
       ],
+      // the list shows the first N cases of the shelf (src/data/shelf.js),
+      // in the same order as the Projects page
+      shelfPreview: 4,
     },
   },
   {
