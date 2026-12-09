@@ -7,6 +7,15 @@
 // mark:        "wave" | "circle" | "star" | "dot" | "none"
 // description: short text shown in the detail panel
 // photos:      up to 4 image URLs for the detail grid (temp: picsum placeholders)
+// code:        optional label at the top of the spine (default "PJ" / "SK")
+//
+// The first entry is the "Projects & Experience" CD from the home page. The
+// page transition puts that case into the shelf, so it uses the same id
+// ("work") and cover as its home section, and kind "section" (it can't be opened).
+
+import { sections } from "./sections.js";
+
+const work = sections.find((s) => s.id === "work");
 
 const TEMP_DESC =
   "Placeholder description. One or two sentences about what this is, why it was made and what was interesting about building it.";
@@ -16,6 +25,17 @@ const tempPhotos = (id) =>
   [1, 2, 3, 4].map((n) => `https://picsum.photos/seed/${id}-${n}/800/500`);
 
 export const shelf = [
+  {
+    id: work.id,
+    kind: "section",
+    code: work.track,
+    title: "Projects",
+    subtitle: "& Experience",
+    year: "phu.",
+    mark: work.cover.mark,
+    tags: ["Projects", "Experience", "Index"],
+    theme: { font: work.cover.font, paper: work.cover.paper, ink: work.cover.ink },
+  },
   {
     id: "daylight",
     description: TEMP_DESC,

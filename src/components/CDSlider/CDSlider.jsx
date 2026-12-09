@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   AnimatePresence,
+  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useSpring,
-  useTransform,
-  useVelocity,
 } from "framer-motion";
 import CDCase from "./CDCase.jsx";
 import ProjectDetail from "./ProjectDetail.jsx";
@@ -32,8 +31,15 @@ function useCaseSize() {
  * - items:          array of shelf entries (see src/data/shelf.js)
  * - onSelect(item): called when the centered case is opened (click or Enter)
  * - onActiveChange(item, index): called when a new case reaches the center
+ * - ghostId:        id of an item to hide (the page transition draws its own copy)
+ * - ref:            { gap, getSlot, jumpTo, focusId, focus } for the page transition
+ *
+ * - onSection(item): the centered "section" case was clicked (or Enter pressed)
+ *
+ * Items with kind "section" (the Projects & Experience title spine) can't be
+ * opened; clicking them calls onSection instead (the shelf page goes home).
  */
-export default function CDSlider({ items, onSelect, onActiveChange, className = "" }) {
+export default function CDSlider({ items, onSelect, onSection, onActiveChange, ghostId, ref, className = "" }) {
   const reduceMotion = useReducedMotion();
   const { W, H, vw } = useCaseSize();
   const D = Math.round(H * 0.85); // case depth = cover width
@@ -56,18 +62,12 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   const count = slots.length;
 
   // `target` is where we want to be; `pos` springs toward it.
+  // A stiff, fully damped spring: the shelf follows the scroll closely and
+  // stops without drifting or bouncing, and the cases don't lean with speed.
+  // (The user preferred this, the old reduced-motion feel, over a looser
+  // spring with a velocity tilt.)
   const target = useRef(0);
-  const pos = useSpring(
-    0,
-    reduceMotion
-      ? { stiffness: 500, damping: 60 }
-      : { stiffness: 150, damping: 22, mass: 0.9, restDelta: 0.0005 },
-  );
-
-  // Lean the cases while moving so the covers peek out, then settle back.
-  const velocity = useVelocity(pos);
-  const rawTilt = useTransform(velocity, (v) => (reduceMotion ? 0 : clamp(-v * 3.2, -24, 24)));
-  const tilt = useSpring(rawTilt, { stiffness: 260, damping: 30 });
+  const pos = useSpring(0, { stiffness: 500, damping: 60, restDelta: 0.0005 });
 
   const goTo = useCallback(
     (t) => {
@@ -92,6 +92,10 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
     openRef.current = open;
     openness.set(open ? 1 : 0);
   }, [open, openness]);
+
+  // Empty slot at the center (0..1), opened while a CD goes in / comes out.
+  const gap = useMotionValue(0);
+  const gapPx = W * 1.3;
 
   const panelW = Math.round(clamp(vw * 0.46, 280, 640));
   const shift = Math.max(0, panelW / 2 + W * 1.1 - step);
@@ -143,7 +147,13 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
   // ── Drag (mouse + touch) with momentum ───────────────────
   const drag = useRef(null);
 
+  const canOpen = (item) => item.kind !== "section";
+
   const openActive = () => {
+    if (!canOpen(items[active])) {
+      onSection?.(items[active]);
+      return;
+    }
     setOpen(true);
     onSelect?.(items[active]);
   };
@@ -214,6 +224,57 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
     goTo(Math.round(target.current + fling));
   };
 
+  // Nearest slot (as an offset from `base`) that holds the item with this id.
+  const nearestSlot = (id, base) => {
+    let best = null;
+    slots.forEach((it, s) => {
+      if (it.id !== id) return;
+      const d = Math.round(loopOffset(s - base, count));
+      if (best === null || Math.abs(d) < Math.abs(best)) best = d;
+    });
+    return best;
+  };
+
+  useImperativeHandle(ref, () => ({
+    gap,
+    /** Screen position and size of the centered case. */
+    getSlot() {
+      const r = rootRef.current.getBoundingClientRect();
+      return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, W, H, D, perspective };
+    },
+    /** Put this item at the center straight away (no animation). */
+    jumpTo(id) {
+      const d = nearestSlot(id, 0);
+      if (d === null) return;
+      setOpen(false);
+      openness.jump(0);
+      target.current = d;
+      pos.jump(d);
+    },
+    /** Close any open case and slide to this item; resolves once it has settled. */
+    focusId(id) {
+      const wasOpen = openRef.current;
+      if (wasOpen) setOpen(false);
+      const base = Math.round(target.current);
+      const d = nearestSlot(id, base);
+      if (d !== null) goTo(base + d);
+      const start = performance.now();
+      return new Promise((resolve) => {
+        const check = () => {
+          const still =
+            Math.abs(pos.get() - target.current) < 0.01 &&
+            openness.get() < 0.01;
+          if (still || performance.now() - start > 1600) resolve();
+          else requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      });
+    },
+    focus() {
+      rootRef.current?.focus({ preventScroll: true });
+    },
+  }));
+
   const onKeyDown = (e) => {
     if (open) {
       if (e.key === "Escape") {
@@ -246,10 +307,18 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
         height: H * 1.25,
         perspective,
         touchAction: "pan-y",
-        maskImage: "linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent)",
-        WebkitMaskImage: "linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent)",
       }}
     >
+      {/* edge fades (in place of a mask, which is slow on mobile) */}
+      <div
+        className="edge-fade inset-y-0 left-0 w-[5%]"
+        style={{ zIndex: 3000, background: "linear-gradient(90deg, var(--bg), transparent)" }}
+      />
+      <div
+        className="edge-fade inset-y-0 right-0 w-[5%]"
+        style={{ zIndex: 3000, background: "linear-gradient(270deg, var(--bg), transparent)" }}
+      />
+
       {/* soft floor light under the centered case */}
       <div
         className="pointer-events-none absolute left-1/2 -translate-x-1/2"
@@ -261,25 +330,38 @@ export default function CDSlider({ items, onSelect, onActiveChange, className = 
         }}
       />
 
-      {slots.map((item, slot) => (
-        <CDCase
-          key={slot}
-          item={item}
-          slot={slot}
-          count={count}
-          pos={pos}
-          tilt={tilt}
-          openness={openness}
-          shift={shift}
-          perspective={perspective}
-          W={W}
-          H={H}
-          D={D}
-          step={step}
-          fadeStart={fadeStart}
-          fadeEnd={fadeEnd}
-        />
-      ))}
+      {/* One shared 3D scene for all the cases, so the browser sorts them by
+          depth: every cover is drawn behind the spines in front of it. (Without
+          this each case is its own scene, stacked by z-index, and a turned
+          cover could be painted over its neighbours.) The edge fades and the detail panel stay outside it,
+          drawn flat on top.
+          The scene itself is a flat sheet at depth 0, so it would catch clicks
+          on any case face tilted behind it: it ignores the pointer and only the
+          cases take it (pointer-events in CDCase). Drags on empty space still
+          reach the slider root behind it. */}
+      <div className="pointer-events-none absolute inset-0" style={{ transformStyle: "preserve-3d" }}>
+        {slots.map((item, slot) => (
+          <CDCase
+            key={slot}
+            item={item}
+            slot={slot}
+            count={count}
+            pos={pos}
+            openness={openness}
+            gap={gap}
+            gapPx={gapPx}
+            ghost={item.id === ghostId}
+            shift={shift}
+            perspective={perspective}
+            W={W}
+            H={H}
+            D={D}
+            step={step}
+            fadeStart={fadeStart}
+            fadeEnd={fadeEnd}
+          />
+        ))}
+      </div>
 
       <AnimatePresence>
         {open && (

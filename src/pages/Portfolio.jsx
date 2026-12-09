@@ -1,0 +1,340 @@
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import Home from "./Home.jsx";
+import Shelf from "./Shelf.jsx";
+import FlyingCD from "../components/PageTransition/FlyingCD.jsx";
+import {
+  DEFAULT_STYLE,
+  STYLES,
+  fadesOf,
+  fly,
+  panFor,
+  place,
+  runGap,
+  useFlightValues,
+} from "../components/PageTransition/flight.js";
+import { sections } from "../data/sections.js";
+import { shelf } from "../data/shelf.js";
+
+// The home section whose CD goes into the shelf (same id on both sides).
+const LINK_ID = "work";
+const LINK_INDEX = sections.findIndex((s) => s.id === LINK_ID);
+
+// DEV ONLY: a switch (bottom right) to compare the transition styles in
+// flight.js. The choice is remembered in localStorage. Production always uses
+// DEFAULT_STYLE.
+const STYLE_KEY = "cd-transition-style";
+const initialStyle = () => {
+  if (!import.meta.env.DEV) return DEFAULT_STYLE;
+  const saved = localStorage.getItem(STYLE_KEY);
+  return saved in STYLES ? saved : DEFAULT_STYLE;
+};
+
+// "Drawn but invisible". The browser skips drawing a layer at opacity 0, so
+// the first frame it became visible had to draw every case face at once: a
+// visible hitch in the middle of the flight. At 0.001 the page is drawn, but
+// still rounds to fully transparent on screen.
+const PRE = 0.001;
+// How long the home slider has to rest on Projects before the shelf is built
+// in the background, and how long after landing the old page is removed.
+// Both happen while nothing is moving, so their cost doesn't show.
+const PREWARM_DELAY = 600;
+const TIDY_DELAY = 400;
+
+const viewOf = (pathname) => (pathname.startsWith("/shelf") ? "shelf" : "home");
+// Wait for React to commit and the browser to lay out.
+const nextFrames = () =>
+  new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+/**
+ * Home ("/") and the shelf ("/shelf") with the CD transition between them.
+ *
+ * Home → shelf: the home page fades out while the Projects CD lifts off,
+ * arcs right and turns to show its spine, lining up in front of the open
+ * slot. After a short wind-up it's pushed straight into the slot; the
+ * neighbours are nudged apart as it goes in and snap back with a bounce.
+ * Shelf → home: the shelf rewinds to the Projects spine and the same flight
+ * plays backwards (push to release, pops out, flies home).
+ *
+ * Driven by the URL, so the arrow link, the back button and the browser's
+ * Back/Forward all animate. The other page is only mounted around a
+ * transition: the shelf is built (drawn invisibly) once the home slider rests
+ * on Projects, and the page you left is removed shortly after landing. If the CD isn't where the flight needs it (e.g. Forward while another
+ * home section is centered) or reduced motion is on, the pages cross-fade.
+ */
+export default function Portfolio() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const view = viewOf(location.pathname);
+  const reduceMotion = useReducedMotion();
+
+  const [layers, setLayers] = useState({ home: view === "home", shelf: view === "shelf" });
+  const [homeIndex, setHomeIndex] = useState(0);
+  const [homeActive, setHomeActive] = useState(0); // section centered on home
+  const [hiddenId, setHiddenId] = useState(null); // home case hidden while the flyer stands in
+  const [ghostId, setGhostId] = useState(null); // shelf spine hidden while the flyer stands in
+  const [flight, setFlight] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [chrome, setChrome] = useState(view === "shelf");
+
+  const homeOpacity = useMotionValue(1);
+  const shelfOpacity = useMotionValue(1);
+  const mv = useFlightValues();
+  // Camera pan ("pull" style): the pages are offset by pan × (panX, panY),
+  // home moving away and the shelf moving in. panX/Y are 0 except during a
+  // pull, so at rest both pages sit in place whatever `pan` is.
+  const panX = useMotionValue(0);
+  const panY = useMotionValue(0);
+  const homeX = useTransform([mv.pan, panX], ([p, d]) => -p * d);
+  const homeY = useTransform([mv.pan, panY], ([p, d]) => -p * d);
+  const shelfX = useTransform([mv.pan, panX], ([p, d]) => (1 - p) * d);
+  const shelfY = useTransform([mv.pan, panY], ([p, d]) => (1 - p) * d);
+  // Measure both pages first (camera at rest), then start the pan. Both
+  // layers keep will-change: transform, so going from no offset to an offset
+  // and back doesn't make the browser redraw a whole page mid-flight.
+  const startPan = (f, st) => {
+    f.pan = panFor(st);
+    panX.set(f.pan.x);
+    panY.set(f.pan.y);
+  };
+  const stopPan = () => {
+    panX.set(0);
+    panY.set(0);
+  };
+  const homeRef = useRef(null);
+  const shelfRef = useRef(null);
+
+  const [style, setStyle] = useState(initialStyle);
+  const styleRef = useRef(style);
+  const reduceRef = useRef(reduceMotion);
+  useEffect(() => {
+    reduceRef.current = reduceMotion;
+    styleRef.current = style;
+    if (import.meta.env.DEV) localStorage.setItem(STYLE_KEY, style);
+  }, [reduceMotion, style]);
+
+  // ── home → shelf ─────────────────────────────────────────
+  const toShelf = async () => {
+    const from = homeRef.current?.getCase(LINK_ID);
+    shelfOpacity.set(PRE); // usually built already (see prewarm below)
+    setChrome(false);
+    setGhostId(LINK_ID);
+    setLayers({ home: true, shelf: true });
+    await nextFrames();
+
+    const shelfApi = shelfRef.current;
+    shelfApi.jumpTo(LINK_ID);
+    const to = shelfApi.getSlot();
+
+    if (!from || reduceRef.current) {
+      setGhostId(null);
+      await Promise.all([
+        animate(homeOpacity, 0, { duration: 0.3 }),
+        animate(shelfOpacity, 1, { duration: 0.4, delay: 0.15 }),
+      ]);
+    } else {
+      const f = {
+        home: from,
+        shelf: to,
+        cover: sections[LINK_INDEX],
+        spine: shelf.find((s) => s.id === LINK_ID),
+        total: sections.length,
+      };
+      const st = styleRef.current;
+      const fades = fadesOf(st);
+      startPan(f, st);
+      place(mv, f, "in", st);
+      setFlight(f);
+      setHiddenId(LINK_ID);
+
+      animate(homeOpacity, 0, { duration: fades.homeOut[0], delay: fades.homeOut[1], ease: "easeOut" });
+      animate(shelfOpacity, 1, { duration: fades.shelfIn[0], delay: fades.shelfIn[1], ease: "easeOut" });
+      runGap(shelfApi.gap, "in", st);
+      await fly(mv, f, "in", st);
+      stopPan();
+    }
+
+    // Swap the flyer for the real spine in the same commit, so nothing blinks.
+    // The (now invisible) home page is removed a moment later (see tidy).
+    setFlight(null);
+    setGhostId(null);
+    setHiddenId(null);
+    setChrome(true);
+    shelfApi.focus();
+  };
+
+  // ── shelf → home ─────────────────────────────────────────
+  const toHome = async () => {
+    const shelfApi = shelfRef.current;
+    setChrome(false);
+    // Build and draw the home page (invisibly) while the shelf rewinds to the
+    // Projects spine, so the flight doesn't have to wait for it.
+    homeOpacity.set(PRE);
+    setHomeIndex(LINK_INDEX);
+    setHiddenId(LINK_ID);
+    setLayers({ home: true, shelf: true });
+    if (shelfApi && !reduceRef.current) await shelfApi.focusId(LINK_ID);
+    await nextFrames();
+
+    const from = shelfApi?.getSlot();
+    const to = homeRef.current?.getCase(LINK_ID);
+
+    if (!from || !to || reduceRef.current) {
+      setHiddenId(null);
+      await Promise.all([
+        animate(shelfOpacity, PRE, { duration: 0.3 }),
+        animate(homeOpacity, 1, { duration: 0.4, delay: 0.15 }),
+      ]);
+    } else {
+      const f = {
+        home: to,
+        shelf: from,
+        cover: sections[LINK_INDEX],
+        spine: shelf.find((s) => s.id === LINK_ID),
+        total: sections.length,
+      };
+      const st = styleRef.current;
+      const fades = fadesOf(st);
+      startPan(f, st);
+      place(mv, f, "out", st);
+      setFlight(f);
+      setGhostId(LINK_ID);
+
+      runGap(shelfApi.gap, "out", st);
+      // Fade to PRE, not 0: at 0 the browser throws the shelf's drawing away
+      // and has to redraw all of it when it's next shown.
+      animate(shelfOpacity, PRE, { duration: fades.shelfOut[0], delay: fades.shelfOut[1], ease: "easeIn" });
+      animate(homeOpacity, 1, { duration: fades.homeIn[0], delay: fades.homeIn[1], ease: "easeOut" });
+      // Show the real home case just before landing, while the flyer (a touch
+      // bigger, on top) still covers it and is barely moving. The browser has
+      // to draw the case the first time it's shown; done on the landing frame
+      // itself, that was a visible hitch.
+      setTimeout(() => setHiddenId(null), STYLES[st].duration * (STYLES[st].reveal ?? 0.94) * 1000);
+      await fly(mv, f, "out", st);
+      stopPan();
+    }
+
+    // The shelf stays built (invisibly) while Projects is centered, ready
+    // for the next trip; the prewarm effect removes it otherwise.
+    setFlight(null);
+    setGhostId(null);
+    setHiddenId(null);
+  };
+
+  // ── Follow the URL ───────────────────────────────────────
+  // One transition at a time; if the URL changed again meanwhile (e.g. Back
+  // pressed mid-flight), the next one runs as soon as this one lands.
+  const settled = useRef(view);
+  const wanted = useRef(view);
+  const running = useRef(false);
+  const runRef = useRef(null);
+  useEffect(() => {
+    runRef.current = async () => {
+      if (running.current) return;
+      running.current = true;
+      setBusy(true);
+      while (settled.current !== wanted.current) {
+        const next = wanted.current;
+        await (next === "shelf" ? toShelf() : toHome());
+        settled.current = next;
+      }
+      running.current = false;
+      setBusy(false);
+      // Remove the page we left once things are still.
+      setTimeout(() => {
+        if (!running.current && settled.current === "shelf") {
+          setLayers((l) => (l.home ? { ...l, home: false } : l));
+        }
+      }, TIDY_DELAY);
+    };
+  });
+  useEffect(() => {
+    wanted.current = view;
+    if (settled.current !== view) runRef.current();
+  }, [view]);
+
+  // ── Prewarm the shelf ────────────────────────────────────
+  // Once the home slider rests on Projects, build the shelf and draw it
+  // invisibly, so clicking the arrow / case starts flying straight away
+  // instead of stalling while ~20 cases are created and painted. When the
+  // user moves to another section it's removed again.
+  const prewarm = view === "home" && sections[homeActive]?.id === LINK_ID && !reduceMotion;
+  useEffect(() => {
+    if (busy || view !== "home") return;
+    const id = setTimeout(() => {
+      if (running.current) return;
+      if (prewarm) shelfOpacity.set(PRE);
+      setLayers((l) => (l.shelf === prewarm ? l : { ...l, shelf: prewarm }));
+    }, PREWARM_DELAY);
+    return () => clearTimeout(id);
+  }, [prewarm, busy, view, shelfOpacity]);
+
+  // Came from the home page's arrow → step back in history, so the browser's
+  // Back/Forward stay in step. Opened /shelf directly → push home instead.
+  const goHome = () => {
+    if (location.state?.fromHome) navigate(-1);
+    else navigate("/");
+  };
+
+  return (
+    <>
+      {layers.home && (
+        // Clipped so the camera pan moving the home page can never make the
+        // page wider or taller mid-flight.
+        <div className="overflow-clip">
+          <motion.div
+            style={{ opacity: homeOpacity, x: homeX, y: homeY, willChange: "transform" }}
+            className={busy || view !== "home" ? "no-pointer" : undefined}
+            inert={view !== "home" || undefined}
+          >
+            <Home
+              ref={homeRef}
+              initialIndex={homeIndex}
+              hiddenId={hiddenId}
+              onActiveChange={(item, index) => setHomeActive(index)}
+            />
+          </motion.div>
+        </div>
+      )}
+      {layers.shelf && (
+        <motion.div
+          style={{ opacity: shelfOpacity, x: shelfX, y: shelfY, willChange: "transform" }}
+          className={`fixed inset-0 z-10 ${busy || view !== "shelf" ? "no-pointer" : ""}`}
+          inert={view !== "shelf" || undefined}
+        >
+          <Shelf ref={shelfRef} ghostId={ghostId} chrome={chrome} onBack={goHome} />
+        </motion.div>
+      )}
+      {flight && <FlyingCD mv={mv} flight={flight} />}
+      {import.meta.env.DEV && <StyleSwitch value={style} onChange={setStyle} />}
+    </>
+  );
+}
+
+/** DEV ONLY: pick which transition style plays (see STYLES in flight.js). */
+function StyleSwitch({ value, onChange }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Transition style (dev only)"
+      className="fixed bottom-4 right-4 z-[60] flex items-center gap-1 rounded-full bg-white/5 p-1 font-mono text-[11px] uppercase tracking-[0.15em] ring-1 ring-white/15 backdrop-blur"
+    >
+      <span className="px-2 text-white/40">dev · transition</span>
+      {Object.keys(STYLES).map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={value === key}
+          onClick={() => onChange(key)}
+          className={`rounded-full px-3 py-1 transition-colors ${
+            value === key ? "bg-white text-black" : "text-white/60 hover:text-white"
+          }`}
+        >
+          {key}
+        </button>
+      ))}
+    </div>
+  );
+}

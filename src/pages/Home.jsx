@@ -1,30 +1,26 @@
-import { useState } from "react";
-import CDSlider from "../components/CDSlider/CDSlider.jsx";
-import { shelf } from "../data/shelf.js";
+import { useNavigate } from "react-router-dom";
+import MainCDSlider from "../components/MainCDSlider/MainCDSlider.jsx";
+import { sections } from "../data/sections.js";
 
-// Test page for the CD Slider.
-export default function Home() {
-  const [active, setActive] = useState({ item: shelf[0], index: 0 });
+// Home page: the main CD slider. Props come from Portfolio (page transition).
+export default function Home({ ref, initialIndex, hiddenId, onActiveChange }) {
+  const navigate = useNavigate();
+  // Clicking the centered case of a section with its own page opens it,
+  // like the ↗ arrow next to its heading.
+  const onOpen = (item) => {
+    if (item.link) navigate(item.link.to, { state: { fromHome: true } });
+  };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center overflow-hidden">
-      <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.3em] text-white/40">
-        scroll · drag · arrow keys
-      </p>
-
-      <CDSlider
-        items={shelf}
-        onActiveChange={(item, index) => setActive({ item, index })}
-        onSelect={(item) => console.log("open", item.id)}
+    <main className="overflow-x-clip">
+      <MainCDSlider
+        ref={ref}
+        items={sections}
+        initialIndex={initialIndex}
+        hiddenId={hiddenId}
+        onOpen={onOpen}
+        onActiveChange={onActiveChange}
       />
-
-      <div className="mt-2 text-center font-mono text-xs text-white/60">
-        <div className="text-sm text-white">{active.item.title}</div>
-        <div>
-          {active.item.kind} · {String(active.index + 1).padStart(2, "0")} /{" "}
-          {String(shelf.length).padStart(2, "0")}
-        </div>
-      </div>
     </main>
   );
 }

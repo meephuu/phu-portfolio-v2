@@ -1,14 +1,12 @@
+import { memo } from "react";
 import { motion, useTransform } from "framer-motion";
 import Mark from "./Mark.jsx";
+import SpineFace from "./SpineFace.jsx";
 import { fontStyle } from "./fonts.js";
 import { clamp, loopOffset, scaleAt, smoothstep, xAt } from "./math.js";
 
 // 1 for the centered case, 0 once it's half a slot away.
 const centered = (d) => 1 - clamp(Math.abs(d) * 2, 0, 1);
-
-// Clear plastic gloss that sits on top of every printed insert.
-const GLOSS =
-  "linear-gradient(90deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 16%, rgba(255,255,255,0) 70%, rgba(255,255,255,.14) 84%, rgba(255,255,255,0) 100%)";
 
 /**
  * One jewel case standing on the shelf.
@@ -16,13 +14,15 @@ const GLOSS =
  * the back cover the left side. All transforms are derived from the shared
  * slider position so nothing re-renders while scrolling.
  */
-export default function CDCase({
+function CDCase({
   item,
   slot,
   count,
   pos,
-  tilt,
   openness,
+  gap,
+  gapPx,
+  ghost = false,
   shift,
   perspective,
   W,
@@ -41,25 +41,33 @@ export default function CDCase({
   const eff = useTransform([offset, openness], ([d, o]) => d - o * clamp(1 - d, 0, 1));
   const xOf = (e, o) => xAt(e, step) + clamp(e * 3, -1, 1) * shift * o;
 
-  const x = useTransform([eff, openness], ([e, o]) => xOf(e, o));
+  // `gap` (0..1) opens an empty slot at the center: everything else moves
+  // out by `gapPx`. Used while a CD is being put into / taken out of the shelf.
+  const x = useTransform([eff, openness, gap], ([e, o, g]) => xOf(e, o) + clamp(e * 2, -1, 1) * g * gapPx);
   // The opened case sits slightly raised so you can tell which one is open.
   const y = useTransform([offset, openness], ([d, o]) => -H * 0.03 * o * centered(d));
   const scale = useTransform(eff, (e) => scaleAt(Math.abs(e)));
   // While open, turn the parted cases to face the viewer straight on
   // (cancelling the perspective angle) so their covers don't swing into
   // the detail panel.
-  const rotateY = useTransform([eff, tilt, openness], ([e, t, o]) => {
+  const rotateY = useTransform([eff, openness], ([e, o]) => {
     const base = clamp(e * 5, -34, 34);
-    if (o < 0.001) return base + t;
+    if (o < 0.001) return base;
     const facing = (-Math.atan2(xOf(e, o), perspective) * 180) / Math.PI;
-    return base * (1 - o) + facing * o + t;
+    return base * (1 - o) + facing * o;
   });
-  const opacity = useTransform(eff, (e) => 1 - smoothstep(fadeStart, fadeEnd, Math.abs(e)));
+  // Far cases fade out by darkening toward the background rather than with
+  // opacity: opacity < 1 on a preserve-3d element flattens it (the side
+  // covers vanish) and makes mobile Safari render it offscreen every frame.
+  const fade = useTransform(eff, (e) => smoothstep(fadeStart, fadeEnd, Math.abs(e)));
+  // The cases share one 3D scene (see CDSlider), so the browser depth-sorts
+  // them and z-index is ignored there. Kept as a fallback order for
+  // browsers that flatten the scene.
   const zIndex = useTransform(eff, (e) => 1000 - Math.round(Math.abs(e) * 10));
-  const dim = useTransform(
-    [eff, offset, openness],
-    ([e, d, o]) => Math.min(0.5, Math.abs(e) * 0.07) + 0.25 * o * (1 - centered(d)),
-  );
+  const dim = useTransform([eff, offset, openness, fade], ([e, d, o, f]) => {
+    const own = Math.min(0.5, Math.abs(e) * 0.07) + 0.25 * o * (1 - centered(d));
+    return 1 - (1 - own) * (1 - f);
+  });
   const visibility = useTransform(eff, (e) => (Math.abs(e) > fadeEnd + 0.2 ? "hidden" : "visible"));
 
   const { theme } = item;
@@ -69,7 +77,7 @@ export default function CDCase({
   return (
     <motion.div
       data-slot={slot}
-      className="absolute left-1/2 top-1/2 cursor-pointer"
+      className="pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer"
       style={{
         width: W,
         height: H,
@@ -79,9 +87,8 @@ export default function CDCase({
         y,
         scale,
         rotateY,
-        opacity,
         zIndex,
-        visibility,
+        visibility: ghost ? "hidden" : visibility,
         transformStyle: "preserve-3d",
       }}
     >
@@ -96,76 +103,8 @@ export default function CDCase({
           className="case-plastic absolute inset-0"
           style={{ borderRadius: radius, backfaceVisibility: "hidden" }}
         >
-          <div
-            className="absolute overflow-hidden"
-            style={{
-              left: W * 0.1,
-              right: W * 0.1,
-              top: H * 0.04,
-              bottom: H * 0.04,
-              borderRadius: 2,
-              background: theme.paper,
-              color: theme.ink,
-            }}
-          >
-            <div className="paper-grain absolute inset-0" />
-            <div
-              className="relative flex h-full flex-col items-center justify-between"
-              style={{ paddingTop: W * 0.28, paddingBottom: W * 0.28 }}
-            >
-              <span
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: W * 0.15,
-                  letterSpacing: "0.08em",
-                  opacity: 0.8,
-                }}
-              >
-                {item.kind === "skill" ? "SK" : "PJ"}
-              </span>
-
-              <div
-                className="flex flex-1 items-center gap-[0.35em] whitespace-nowrap"
-                style={{
-                  writingMode: "vertical-rl",
-                  fontSize: W * font.scale,
-                  lineHeight: 1,
-                  paddingBlock: W * 0.3,
-                  ...font.css,
-                }}
-              >
-                <span>{item.title}</span>
-                {item.subtitle && (
-                  <span style={{ fontSize: "0.42em", opacity: 0.7 }}>{item.subtitle}</span>
-                )}
-              </div>
-
-              <div className="flex flex-col items-center" style={{ gap: W * 0.16 }}>
-                <Mark type={item.mark} size={W * 0.42} />
-                <span
-                  style={{
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: W * 0.14,
-                    opacity: 0.8,
-                  }}
-                >
-                  {item.year}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* hinge caps + gloss */}
-          <div className="case-cap absolute inset-x-0 top-0" style={{ height: H * 0.04 }} />
-          <div className="case-cap absolute inset-x-0 bottom-0" style={{ height: H * 0.04 }} />
-          <div
-            className="pointer-events-none absolute inset-0 mix-blend-screen"
-            style={{ background: GLOSS, borderRadius: radius }}
-          />
-          <motion.div
-            className="pointer-events-none absolute inset-0 bg-black"
-            style={{ opacity: dim, borderRadius: radius }}
-          />
+          <SpineFace item={item} W={W} H={H} />
+          <FadeOverlay opacity={dim} radius={radius} />
         </div>
 
         {/* ── Front cover (right side of the box) ───────────── */}
@@ -216,6 +155,7 @@ export default function CDCase({
                 "linear-gradient(90deg, rgba(0,0,0,.25), rgba(0,0,0,.6)), linear-gradient(125deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,0) 35%)",
             }}
           />
+          <FadeOverlay opacity={fade} />
         </div>
 
         {/* ── Back cover (left side of the box) ─────────────── */}
@@ -265,8 +205,28 @@ export default function CDCase({
             className="pointer-events-none absolute inset-0"
             style={{ background: "linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.25))" }}
           />
+          <FadeOverlay opacity={fade} />
         </div>
       </motion.div>
     </motion.div>
+  );
+}
+
+// Memoized: the slider re-renders whenever a new case reaches the center, but
+// every prop here stays the same while scrolling (all movement comes through
+// motion values). Re-rendering all ~20 cases there rebuilt every transform
+// and froze the page for a couple of frames on each step.
+export default memo(CDCase);
+
+/**
+ * Darkens a face toward the page background. `willChange` gives it its own
+ * GPU layer, so changing its opacity doesn't repaint the face every frame.
+ */
+function FadeOverlay({ opacity, radius = 0 }) {
+  return (
+    <motion.div
+      className="pointer-events-none absolute inset-0"
+      style={{ opacity, borderRadius: radius, background: "#050505", willChange: "opacity" }}
+    />
   );
 }
