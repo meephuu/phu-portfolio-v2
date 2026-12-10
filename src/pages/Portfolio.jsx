@@ -16,10 +16,19 @@ import {
 } from "../components/PageTransition/flight.js";
 import { sections } from "../data/sections.js";
 import { shelf } from "../data/shelf.js";
+import { skillShelf } from "../data/skills.js";
 
-// The home section whose CD goes into the shelf (same id on both sides).
-const LINK_ID = "work";
-const LINK_INDEX = sections.findIndex((s) => s.id === LINK_ID);
+// The shelf pages. Each is reached from one home section, whose CD goes into
+// that page's shelf (same id on both sides: `linkId`).
+const PAGES = {
+  shelf: { path: "/shelf", linkId: "work", items: shelf, showAll: "cards" },
+  // The skills shelf has ends instead of looping (the user's choice).
+  skills: { path: "/skills", linkId: "skills", items: skillShelf, loop: false, showAll: "cases" },
+};
+for (const page of Object.values(PAGES)) {
+  page.linkIndex = sections.findIndex((s) => s.id === page.linkId);
+}
+const pageOfLink = (id) => Object.keys(PAGES).find((k) => PAGES[k].linkId === id) ?? null;
 
 // "Drawn but invisible". The browser skips drawing a layer at opacity 0, so
 // the first frame it became visible had to draw every case face at once: a
@@ -32,13 +41,17 @@ const PRE = 0.001;
 const PREWARM_DELAY = 600;
 const TIDY_DELAY = 400;
 
-const viewOf = (pathname) => (pathname.startsWith("/shelf") ? "shelf" : "home");
+// "home" or a key of PAGES
+const viewOf = (pathname) =>
+  Object.keys(PAGES).find((k) => pathname.startsWith(PAGES[k].path)) ?? "home";
 // Wait for React to commit and the browser to lay out.
 const nextFrames = () =>
   new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 /**
- * Home ("/") and the shelf ("/shelf") with the CD transition between them.
+ * Home ("/") and the shelf pages ("/shelf", "/skills") with the CD transition
+ * between them. Below, "the shelf" is whichever shelf page is involved and
+ * "Projects" its linked home section.
  *
  * Home → shelf: the home page fades out while the Projects CD lifts off,
  * arcs right and turns to show its spine, lining up in front of the open
@@ -59,14 +72,18 @@ export default function Portfolio() {
   const view = viewOf(location.pathname);
   const reduceMotion = useReducedMotion();
 
-  const [layers, setLayers] = useState({ home: view === "home", shelf: view === "shelf" });
+  // home: home page mounted; page: key of the mounted shelf page (or null)
+  const [layers, setLayers] = useState({
+    home: view === "home",
+    page: view === "home" ? null : view,
+  });
   const [homeIndex, setHomeIndex] = useState(0);
   const [homeActive, setHomeActive] = useState(0); // section centered on home
   const [hiddenId, setHiddenId] = useState(null); // home case hidden while the flyer stands in
   const [ghostId, setGhostId] = useState(null); // shelf spine hidden while the flyer stands in
   const [flight, setFlight] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [chrome, setChrome] = useState(view === "shelf");
+  const [chrome, setChrome] = useState(view !== "home");
 
   const homeOpacity = useMotionValue(1);
   const shelfOpacity = useMotionValue(1);
@@ -104,16 +121,17 @@ export default function Portfolio() {
   }, [reduceMotion]);
 
   // ── home → shelf ─────────────────────────────────────────
-  const toShelf = async () => {
-    const from = homeRef.current?.getCase(LINK_ID);
+  const toShelf = async (key) => {
+    const { linkId, linkIndex, items } = PAGES[key];
+    const from = homeRef.current?.getCase(linkId);
     shelfOpacity.set(PRE); // usually built already (see prewarm below)
     setChrome(false);
-    setGhostId(LINK_ID);
-    setLayers({ home: true, shelf: true });
+    setGhostId(linkId);
+    setLayers({ home: true, page: key });
     await nextFrames();
 
     const shelfApi = shelfRef.current;
-    shelfApi.jumpTo(LINK_ID);
+    shelfApi.jumpTo(linkId);
     const to = shelfApi.getSlot();
 
     if (!from || reduceRef.current) {
@@ -126,8 +144,8 @@ export default function Portfolio() {
       const f = {
         home: from,
         shelf: to,
-        cover: sections[LINK_INDEX],
-        spine: shelf.find((s) => s.id === LINK_ID),
+        cover: sections[linkIndex],
+        spine: items.find((s) => s.id === linkId),
         total: sections.length,
       };
       const st = DEFAULT_STYLE;
@@ -135,7 +153,7 @@ export default function Portfolio() {
       startPan(f, st);
       place(mv, f, "in", st);
       setFlight(f);
-      setHiddenId(LINK_ID);
+      setHiddenId(linkId);
 
       animate(homeOpacity, 0, { duration: fades.homeOut[0], delay: fades.homeOut[1], ease: "easeOut" });
       animate(shelfOpacity, 1, { duration: fades.shelfIn[0], delay: fades.shelfIn[1], ease: "easeOut" });
@@ -159,20 +177,21 @@ export default function Portfolio() {
   };
 
   // ── shelf → home ─────────────────────────────────────────
-  const toHome = async () => {
+  const toHome = async (key) => {
+    const { linkId, linkIndex, items } = PAGES[key];
     const shelfApi = shelfRef.current;
     setChrome(false);
     // Build and draw the home page (invisibly) while the shelf rewinds to the
     // Projects spine, so the flight doesn't have to wait for it.
     homeOpacity.set(PRE);
-    setHomeIndex(LINK_INDEX);
-    setHiddenId(LINK_ID);
-    setLayers({ home: true, shelf: true });
-    if (shelfApi && !reduceRef.current) await shelfApi.focusId(LINK_ID);
+    setHomeIndex(linkIndex);
+    setHiddenId(linkId);
+    setLayers({ home: true, page: key });
+    if (shelfApi && !reduceRef.current) await shelfApi.focusId(linkId);
     await nextFrames();
 
     const from = shelfApi?.getSlot();
-    const to = homeRef.current?.getCase(LINK_ID);
+    const to = homeRef.current?.getCase(linkId);
 
     if (!from || !to || reduceRef.current) {
       setHiddenId(null);
@@ -184,8 +203,8 @@ export default function Portfolio() {
       const f = {
         home: to,
         shelf: from,
-        cover: sections[LINK_INDEX],
-        spine: shelf.find((s) => s.id === LINK_ID),
+        cover: sections[linkIndex],
+        spine: items.find((s) => s.id === linkId),
         total: sections.length,
       };
       const st = DEFAULT_STYLE;
@@ -193,7 +212,7 @@ export default function Portfolio() {
       startPan(f, st);
       place(mv, f, "out", st);
       setFlight(f);
-      setGhostId(LINK_ID);
+      setGhostId(linkId);
 
       runGap(shelfApi.gap, "out", st);
       // Fade to PRE, not 0: at 0 the browser throws the shelf's drawing away
@@ -229,22 +248,29 @@ export default function Portfolio() {
       running.current = true;
       setBusy(true);
       while (settled.current !== wanted.current) {
+        const from = settled.current;
         const next = wanted.current;
-        await (next === "shelf" ? toShelf() : toHome());
-        settled.current = next;
+        // One shelf page to another (browser Back/Forward): go via home.
+        if (from !== "home") {
+          await toHome(from);
+          settled.current = "home";
+        } else {
+          await toShelf(next);
+          settled.current = next;
+        }
       }
       running.current = false;
       setBusy(false);
       // Remove the page we left once things are still.
       setTimeout(() => {
-        if (!running.current && settled.current === "shelf") {
+        if (!running.current && settled.current !== "home") {
           setLayers((l) => (l.home ? { ...l, home: false } : l));
         }
       }, TIDY_DELAY);
     };
   });
   useEffect(() => {
-    openIdRef.current = view === "shelf" ? (location.state?.open ?? null) : null;
+    openIdRef.current = view !== "home" ? (location.state?.open ?? null) : null;
   }, [view, location.state]);
   useEffect(() => {
     wanted.current = view;
@@ -252,17 +278,19 @@ export default function Portfolio() {
   }, [view]);
 
   // ── Prewarm the shelf ────────────────────────────────────
-  // Once the home slider rests on Projects, build the shelf and draw it
-  // invisibly, so clicking the arrow / case starts flying straight away
-  // instead of stalling while ~20 cases are created and painted. When the
-  // user moves to another section it's removed again.
-  const prewarm = view === "home" && sections[homeActive]?.id === LINK_ID && !reduceMotion;
+  // Once the home slider rests on a section with a shelf page (Projects,
+  // Skills), build that page and draw it invisibly, so clicking the arrow /
+  // case starts flying straight away instead of stalling while ~20 cases are
+  // created and painted. When the user moves to another section it's removed
+  // again.
+  const prewarm =
+    view === "home" && !reduceMotion ? pageOfLink(sections[homeActive]?.id) : null;
   useEffect(() => {
     if (busy || view !== "home") return;
     const id = setTimeout(() => {
       if (running.current) return;
       if (prewarm) shelfOpacity.set(PRE);
-      setLayers((l) => (l.shelf === prewarm ? l : { ...l, shelf: prewarm }));
+      setLayers((l) => (l.page === prewarm ? l : { ...l, page: prewarm }));
     }, PREWARM_DELAY);
     return () => clearTimeout(id);
   }, [prewarm, busy, view, shelfOpacity]);
@@ -294,13 +322,22 @@ export default function Portfolio() {
           </motion.div>
         </div>
       )}
-      {layers.shelf && (
+      {layers.page && (
         <motion.div
           style={{ opacity: shelfOpacity, x: shelfX, y: shelfY, willChange: "transform" }}
-          className={`fixed inset-0 z-10 ${busy || view !== "shelf" ? "no-pointer" : ""}`}
-          inert={view !== "shelf" || undefined}
+          className={`fixed inset-0 z-10 ${busy || view !== layers.page ? "no-pointer" : ""}`}
+          inert={view !== layers.page || undefined}
         >
-          <Shelf ref={shelfRef} ghostId={ghostId} chrome={chrome} onBack={goHome} />
+          <Shelf
+            key={layers.page}
+            ref={shelfRef}
+            items={PAGES[layers.page].items}
+            loop={PAGES[layers.page].loop ?? true}
+            showAll={PAGES[layers.page].showAll ?? false}
+            ghostId={ghostId}
+            chrome={chrome}
+            onBack={goHome}
+          />
         </motion.div>
       )}
       {flight && <FlyingCD mv={mv} flight={flight} />}

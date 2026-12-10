@@ -5,7 +5,7 @@ const FONTS = {
   hand: { fontFamily: "'Caveat', cursive", fontWeight: 500, scale: 0.5, em: 0.42 },
   serif: { fontFamily: "'Instrument Serif', serif", fontStyle: "italic", scale: 0.48, em: 0.45 },
   grotesk: {
-    fontFamily: "'Bricolage Grotesque', sans-serif",
+    fontFamily: "'Host Grotesk', sans-serif",
     fontWeight: 700,
     letterSpacing: "-0.02em",
     scale: 0.4,

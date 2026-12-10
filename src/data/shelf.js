@@ -17,7 +17,7 @@
 // description: short text shown in the detail panel
 // photos:      up to 4 image URLs for the detail grid
 // links:       buttons under the × in the detail panel, [{ type, label, href }]
-//              type: see LINK_TYPES in src/components/CDSlider/LinkButtons.jsx
+//              type: see LINK_TYPES in src/components/CDSlider/linkTypes.jsx
 // code:        optional label at the top of the spine (default "PJ" / "EX")
 //
 // TEMP: description and photos are placeholders until the real ones are added.

@@ -67,7 +67,7 @@ export default function SpineFace({ item, W, H }) {
           </div>
 
           <div className="flex flex-col items-center" style={{ gap: W * 0.16 }}>
-            <Mark type={item.mark} logo={item.logo} size={W * 0.42} />
+            <Mark type={item.mark} logo={item.logo} icon={item.icon} size={W * 0.42} />
             {/* a range ("2025–2026") is stacked, it's too wide for the spine */}
             <span
               className="flex flex-col items-center"

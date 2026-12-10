@@ -11,13 +11,11 @@
 //   eyebrow, heading, tagline, body: [paragraphs],
 //   facts:   [{ label, value }]
 //   groups:  [{ label, items: [] }]          → chip groups
-//   entries: [{ title, meta, note }]         → list rows
+//   entries: [{ title, meta, note }]         → list rows (entriesLabel: optional label above)
+//   contacts: [{ type, label, href }]        → link pills (type as in LinkButtons' LINK_TYPES)
 //
 // link (optional): { to, label } → a ↗ arrow after the heading that opens
 //   the section's own page (with the CD-into-the-shelf transition).
-
-const LOREM =
-  "Placeholder text. A sentence or two goes here once the real copy is written.";
 
 export const sections = [
   {
@@ -35,11 +33,10 @@ export const sections = [
     content: {
       eyebrow: "Hello, I'm",
       heading: "Phu",
-      tagline: "Developer who likes to design things. (placeholder)",
-      body: [LOREM],
+      tagline: "Phu Anuntaworasakul · Computer Engineering student at Chulalongkorn University",
       facts: [
-        { label: "Now", value: "Placeholder" },
-        { label: "Based in", value: "Placeholder" },
+        { label: "Now", value: "Open to software engineering internships" },
+        { label: "Based in", value: "Bangkok, Thailand" },
       ],
     },
   },
@@ -57,11 +54,23 @@ export const sections = [
     },
     content: {
       heading: "About me",
-      body: [LOREM, LOREM],
-      facts: [
-        { label: "Studying", value: "Placeholder" },
-        { label: "Interests", value: "Placeholder" },
-        { label: "Currently", value: "Placeholder" },
+      body: [
+        "From developing web applications to experimenting with new tools and technologies, I enjoy the process of taking an idea and turning it into something real. I'm naturally curious, enjoy learning by doing, and believe that every project is an opportunity to get better.",
+      ],
+      entriesLabel: "Education",
+      entries: [
+        { title: "Computer Engineering", note: "Chulalongkorn University", meta: "2024 – Present" },
+        { title: "Kasetsart University Laboratory School", meta: "2012 – 2024" },
+      ],
+      contacts: [
+        { type: "email", label: "phu.anuntaworasakul@gmail.com", href: "mailto:phu.anuntaworasakul@gmail.com" },
+        { type: "github", label: "meephuu", href: "https://github.com/meephuu" },
+        {
+          type: "linkedin",
+          label: "Phu Anuntaworasakul",
+          href: "https://linkedin.com/in/phu-anuntaworasakul-7219873b3",
+        },
+        { type: "instagram", label: "meephuu_", href: "https://instagram.com/meephuu_" },
       ],
     },
   },
@@ -69,6 +78,7 @@ export const sections = [
     id: "skills",
     track: "03",
     label: "Skills",
+    link: { to: "/skills", label: "Open Skills" },
     cover: {
       title: "Skills",
       font: "grotesk",
@@ -79,11 +89,22 @@ export const sections = [
     },
     content: {
       heading: "Skills",
-      body: [LOREM],
+      body: [
+        "A collection of my technical skills, tools, and knowledge gained through coursework and hands-on experience.",
+      ],
       groups: [
-        { label: "Frontend", items: ["React", "Vite", "Tailwind", "Framer Motion"] },
-        { label: "Backend", items: ["Node", "Express", "Supabase", "MongoDB"] },
-        { label: "Design", items: ["Figma", "Prototyping"] },
+        {
+          label: "On the shelf",
+          items: [
+            "Web Development",
+            "Database Management",
+            "Core Programming",
+            "DevOps & Tools",
+            "AI-Assisted Development",
+            "Languages",
+            "Design & Multimedia",
+          ],
+        },
       ],
     },
   },
@@ -124,8 +145,16 @@ export const sections = [
     },
     content: {
       heading: "Beyond the code",
-      body: [LOREM, LOREM],
-      groups: [{ label: "Off screen", items: ["Music", "CDs", "Games", "Photography"] }],
+      body: [
+        "Outside of code, I'm usually making something or moving. I draw in Procreate and sketch UI ideas, and I lift at the gym and go for runs. Cooking, music and a few rounds of gaming fill in the rest.",
+        "I don't think growth has to follow a straight path. Sometimes the best ideas come from things that have nothing to do with what you're working on.",
+      ],
+      groups: [
+        {
+          label: "Off screen",
+          items: ["Gaming", "Music", "Gym", "Running", "Digital art", "Cooking"],
+        },
+      ],
     },
   },
 ];

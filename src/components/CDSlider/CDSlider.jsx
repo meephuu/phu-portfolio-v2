@@ -25,10 +25,12 @@ function useCaseSize() {
 }
 
 /**
- * CD Slider: a looping shelf of CD jewel-case spines.
+ * CD Slider: a shelf of CD jewel-case spines, looping by default.
  *
  * Props
  * - items:          array of shelf entries (see src/data/shelf.js)
+ * - loop:           false → the shelf has ends: each item once, and scrolling
+ *                   stops at the first / last case (used by the Skills page)
  * - onSelect(item): called when the centered case is opened (click or Enter)
  * - onActiveChange(item, index): called when a new case reaches the center
  * - ghostId:        id of an item to hide (the page transition draws its own copy)
@@ -39,7 +41,16 @@ function useCaseSize() {
  * Items with kind "section" (the Projects & Experience title spine) can't be
  * opened; clicking them calls onSection instead (the shelf page goes home).
  */
-export default function CDSlider({ items, onSelect, onSection, onActiveChange, ghostId, ref, className = "" }) {
+export default function CDSlider({
+  items,
+  loop = true,
+  onSelect,
+  onSection,
+  onActiveChange,
+  ghostId,
+  ref,
+  className = "",
+}) {
   const reduceMotion = useReducedMotion();
   const { W, H, vw } = useCaseSize();
   const D = Math.round(H * 0.85); // case depth = cover width
@@ -53,13 +64,20 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
   const fadeStart = Math.max(2, fadeEnd - 2.4);
 
   // Enough slots that the loop never shows the same case twice on screen;
-  // short lists are repeated to fill the ring.
+  // short lists are repeated to fill the ring. Without a loop, each item once.
   const minSlots = 2 * Math.ceil(fadeEnd) + 3;
   const slots = useMemo(() => {
-    const reps = Math.max(1, Math.ceil(minSlots / items.length));
+    const reps = loop ? Math.max(1, Math.ceil(minSlots / items.length)) : 1;
     return Array.from({ length: items.length * reps }, (_, i) => items[i % items.length]);
-  }, [items, minSlots]);
+  }, [items, minSlots, loop]);
   const count = slots.length;
+  // Distance from `base` to `slot`: the short way round the ring, or straight.
+  const slotOffset = useCallback(
+    (slot, base) => (loop ? loopOffset(slot - base, count) : slot - base),
+    [loop, count],
+  );
+  // Without a loop the shelf stops at its ends.
+  const limit = useCallback((t) => (loop ? t : clamp(t, 0, count - 1)), [loop, count]);
 
   // `target` is where we want to be; `pos` springs toward it.
   // A stiff, fully damped spring: the shelf follows the scroll closely and
@@ -71,10 +89,10 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
 
   const goTo = useCallback(
     (t) => {
-      target.current = t;
-      pos.set(t);
+      target.current = limit(t);
+      pos.set(target.current);
     },
-    [pos],
+    [pos, limit],
   );
 
   const stepBy = useCallback((dir) => goTo(Math.round(target.current) + dir), [goTo]);
@@ -165,7 +183,7 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
 
   const pick = (slot) => {
     const base = Math.round(target.current);
-    const d = Math.round(loopOffset(slot - base, count));
+    const d = Math.round(slotOffset(slot, base));
     if (d === 0) {
       if (openRef.current) close(); // clicking the opened case closes it
       else openActive();
@@ -229,7 +247,7 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
     let best = null;
     slots.forEach((it, s) => {
       if (it.id !== id) return;
-      const d = Math.round(loopOffset(s - base, count));
+      const d = Math.round(slotOffset(s, base));
       if (best === null || Math.abs(d) < Math.abs(best)) best = d;
     });
     return best;
@@ -244,12 +262,15 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
     },
     /** Put this item at the center straight away (no animation). */
     jumpTo(id) {
-      const d = nearestSlot(id, 0);
+      // Nearest copy of the item from where the shelf is now (the ring
+      // repeats short lists), so a shelf already resting on it doesn't move.
+      const base = Math.round(target.current);
+      const d = nearestSlot(id, base);
       if (d === null) return;
       setOpen(false);
       openness.jump(0);
-      target.current = d;
-      pos.jump(d);
+      target.current = base + d;
+      pos.jump(base + d);
     },
     /** Close any open case and slide to this item; resolves once it has settled. */
     focusId(id) {
@@ -355,6 +376,7 @@ export default function CDSlider({ items, onSelect, onSection, onActiveChange, g
             item={item}
             slot={slot}
             count={count}
+            loop={loop}
             pos={pos}
             openness={openness}
             gap={gap}

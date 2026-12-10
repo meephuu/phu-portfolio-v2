@@ -1,6 +1,10 @@
 // Small logo marks printed on the inserts. A project with its own app logo
-// (item.logo, an imported image) shows that instead of a drawn mark.
-export default function Mark({ type, logo, size = 16, color = "currentColor" }) {
+// (item.logo, an imported image) shows that instead of a drawn mark; a skill
+// CD shows its category icon (item.icon, a Lucide icon component).
+export default function Mark({ type, logo, icon: Icon, size = 16, color = "currentColor" }) {
+  if (Icon) {
+    return <Icon aria-hidden size={size} color={color} strokeWidth={1.75} />;
+  }
   if (logo) {
     return (
       <img

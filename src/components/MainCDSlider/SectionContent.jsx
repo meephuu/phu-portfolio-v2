@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { fontStyle } from "../CDSlider/fonts.js";
 import { shelf } from "../../data/shelf.js";
+import { LINK_TYPES, FALLBACK } from "../CDSlider/linkTypes.jsx";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -137,6 +138,12 @@ export default function SectionContent({ item, total, dir, vertical }) {
         </motion.div>
       ))}
 
+      {entries?.length > 0 && content.entriesLabel && (
+        <motion.div variants={rise} custom={custom} className={`mt-6 -mb-4 ${label}`}>
+          {content.entriesLabel}
+        </motion.div>
+      )}
+
       {entries?.length > 0 && (
         <motion.ul variants={rise} custom={custom} className="mt-6 divide-y divide-white/10 border-y border-white/10">
           {entries.map((e) => {
@@ -162,6 +169,29 @@ export default function SectionContent({ item, total, dir, vertical }) {
                 ) : (
                   <div className="flex items-baseline justify-between gap-4 py-2.5">{row}</div>
                 )}
+              </li>
+            );
+          })}
+        </motion.ul>
+      )}
+
+      {content.contacts?.length > 0 && (
+        <motion.ul variants={rise} custom={custom} aria-label="Contact" className="mt-6 flex flex-wrap gap-2">
+          {content.contacts.map((c) => {
+            const { bg, fg, Icon } = LINK_TYPES[c.type] ?? FALLBACK;
+            const external = !c.href.startsWith("mailto:");
+            return (
+              <li key={c.href}>
+                <a
+                  href={c.href}
+                  {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+                  className="group flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-white/80 ring-1 ring-white/15 outline-none transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:ring-white/50"
+                >
+                  <span className="grid size-6 place-items-center rounded-full" style={{ background: bg, color: fg }}>
+                    <Icon size={13} />
+                  </span>
+                  {c.label}
+                </a>
               </li>
             );
           })}

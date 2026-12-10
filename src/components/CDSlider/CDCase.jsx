@@ -19,6 +19,7 @@ function CDCase({
   item,
   slot,
   count,
+  loop = true,
   pos,
   openness,
   gap,
@@ -33,25 +34,37 @@ function CDCase({
   fadeStart,
   fadeEnd,
 }) {
-  const offset = useTransform(pos, (p) => loopOffset(slot - p, count));
+  // Every transform below that takes more than one input reads only the
+  // source values (pos, openness, gap), never another derived value. With a
+  // derived input (e.g. `dim` from `eff` and `fade`), framer-motion can
+  // compute it in the same frame before that input has updated, then drop the
+  // second update: after a jump (pos.jump when a page opens) nothing moves
+  // again, so the stale value sticks (spines next to the center stayed fully
+  // darkened). Single-input chains (pos → eff → fade) are safe.
+  const offsetOf = (p) => (loop ? loopOffset(slot - p, count) : slot - p);
 
   // When a case is opened (openness → 1) the shelf parts around the detail
   // panel. The opened case joins the LEFT stack as its innermost case, so it
   // and everything left of it move one slot further left; then both sides
   // slide outward by `shift`.
-  const eff = useTransform([offset, openness], ([d, o]) => d - o * clamp(1 - d, 0, 1));
+  const effOf = (d, o) => d - o * clamp(1 - d, 0, 1);
   const xOf = (e, o) => xAt(e, step) + clamp(e * 3, -1, 1) * shift * o;
+  const eff = useTransform([pos, openness], ([p, o]) => effOf(offsetOf(p), o));
 
   // `gap` (0..1) opens an empty slot at the center: everything else moves
   // out by `gapPx`. Used while a CD is being put into / taken out of the shelf.
-  const x = useTransform([eff, openness, gap], ([e, o, g]) => xOf(e, o) + clamp(e * 2, -1, 1) * g * gapPx);
+  const x = useTransform([pos, openness, gap], ([p, o, g]) => {
+    const e = effOf(offsetOf(p), o);
+    return xOf(e, o) + clamp(e * 2, -1, 1) * g * gapPx;
+  });
   // The opened case sits slightly raised so you can tell which one is open.
-  const y = useTransform([offset, openness], ([d, o]) => -H * 0.03 * o * centered(d));
+  const y = useTransform([pos, openness], ([p, o]) => -H * 0.03 * o * centered(offsetOf(p)));
   const scale = useTransform(eff, (e) => scaleAt(Math.abs(e)));
   // While open, turn the parted cases to face the viewer straight on
   // (cancelling the perspective angle) so their covers don't swing into
   // the detail panel.
-  const rotateY = useTransform([eff, openness], ([e, o]) => {
+  const rotateY = useTransform([pos, openness], ([p, o]) => {
+    const e = effOf(offsetOf(p), o);
     const base = clamp(e * 5, -34, 34);
     if (o < 0.001) return base;
     const facing = (-Math.atan2(xOf(e, o), perspective) * 180) / Math.PI;
@@ -60,14 +73,17 @@ function CDCase({
   // Far cases fade out by darkening toward the background rather than with
   // opacity: opacity < 1 on a preserve-3d element flattens it (the side
   // covers vanish) and makes mobile Safari render it offscreen every frame.
-  const fade = useTransform(eff, (e) => smoothstep(fadeStart, fadeEnd, Math.abs(e)));
+  const fadeOf = (e) => smoothstep(fadeStart, fadeEnd, Math.abs(e));
+  const fade = useTransform(eff, fadeOf);
   // The cases share one 3D scene (see CDSlider), so the browser depth-sorts
   // them and z-index is ignored there. Kept as a fallback order for
   // browsers that flatten the scene.
   const zIndex = useTransform(eff, (e) => 1000 - Math.round(Math.abs(e) * 10));
-  const dim = useTransform([eff, offset, openness, fade], ([e, d, o, f]) => {
+  const dim = useTransform([pos, openness], ([p, o]) => {
+    const d = offsetOf(p);
+    const e = effOf(d, o);
     const own = Math.min(0.5, Math.abs(e) * 0.07) + 0.25 * o * (1 - centered(d));
-    return 1 - (1 - own) * (1 - f);
+    return 1 - (1 - own) * (1 - fadeOf(e));
   });
   const visibility = useTransform(eff, (e) => (Math.abs(e) > fadeEnd + 0.2 ? "hidden" : "visible"));
 
@@ -142,7 +158,7 @@ function CDCase({
                 <TitleText text={item.title} accent={theme.accent} parts={item.titleParts} />
               </div>
               <div className="flex items-end justify-between">
-                <Mark type={item.mark} logo={item.logo} size={D * 0.14} />
+                <Mark type={item.mark} logo={item.logo} icon={item.icon} size={D * 0.14} />
                 <span
                   style={{
                     fontFamily: "'JetBrains Mono', monospace",
@@ -150,7 +166,7 @@ function CDCase({
                     opacity: 0.8,
                   }}
                 >
-                  {item.subtitle} / {item.year}
+                  {[item.subtitle, item.year].filter(Boolean).join(" / ")}
                 </span>
               </div>
             </div>

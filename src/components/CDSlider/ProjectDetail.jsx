@@ -39,13 +39,15 @@ function Photo({ src, alt, paper }) {
 
 /**
  * Detail view shown in the gap when a CD is opened:
- * title, description, tags and a 2×2 photo grid.
+ * title, description, tags and a 2×2 photo grid (projects), or a list of
+ * tools (skill CDs) / courses (the coursework CD) in place of tags + photos.
  */
 const RAIL = 36 + 16; // × / link buttons column + gap
 
 export default function ProjectDetail({ item, width, height, onClose }) {
   const font = fontStyle(item.theme.font);
   const photos = (item.photos ?? []).slice(0, 4);
+  const hasList = Boolean(item.tools || item.courses);
 
   // The × + link buttons float over the top-right corner. The text block
   // beside them is kept at least as tall, so the photos (full width) always
@@ -87,7 +89,7 @@ export default function ProjectDetail({ item, width, height, onClose }) {
                 className="inline-block h-3 w-1.5 rounded-[1px] ring-1 ring-white/20"
                 style={{ background: item.theme.paper }}
               />
-              {item.kind} · {item.year}
+              {item.meta ?? `${item.kind} · ${item.year}`}
             </div>
             <h2
               id={`detail-${item.id}`}
@@ -107,7 +109,7 @@ export default function ProjectDetail({ item, width, height, onClose }) {
             </motion.p>
           )}
   
-          {item.tags?.length > 0 && (
+          {!hasList && item.tags?.length > 0 && (
             <motion.ul variants={rise} className="mt-3 flex flex-wrap gap-1.5">
               {item.tags.map((tag) => (
                 <li
@@ -120,6 +122,9 @@ export default function ProjectDetail({ item, width, height, onClose }) {
             </motion.ul>
           )}
         </div>
+
+        {item.tools && <ToolList tools={item.tools} />}
+        {item.courses && <CourseList groups={item.courses} />}
 
         {photos.length > 0 && (
           <motion.div
@@ -152,5 +157,60 @@ export default function ProjectDetail({ item, width, height, onClose }) {
         <LinkButtons links={item.links} />
       </div>
     </motion.section>
+  );
+}
+
+const rowLabel = "font-mono text-[11px] uppercase tracking-[0.2em] text-white/45";
+// Thin dark scrollbar for the lists (they only scroll on short screens).
+const scroll = "overflow-y-auto [scrollbar-color:rgba(255,255,255,.2)_transparent] [scrollbar-width:thin]";
+
+/** A skill CD's tools: name + one-line note per row. */
+function ToolList({ tools }) {
+  return (
+    <motion.ul
+      variants={list}
+      className={`mt-5 min-h-0 flex-1 border-t border-white/10 ${scroll}`}
+    >
+      {tools.map((t) => (
+        <motion.li
+          key={t.name}
+          variants={rise}
+          className="grid items-baseline gap-x-4 gap-y-0.5 border-b border-white/10 py-2.5 sm:grid-cols-[minmax(7rem,10rem)_1fr]"
+        >
+          <span className="text-sm text-white">{t.name}</span>
+          <span className="text-sm leading-snug text-white/60">{t.note}</span>
+        </motion.li>
+      ))}
+    </motion.ul>
+  );
+}
+
+/**
+ * The coursework CD: courses grouped (Software, Systems, …) in a two-column
+ * grid, one row per course with its code on the right.
+ */
+function CourseList({ groups }) {
+  return (
+    <motion.div
+      variants={list}
+      className={`mt-5 grid min-h-0 flex-1 content-start gap-x-8 gap-y-4 sm:grid-cols-2 ${scroll}`}
+    >
+      {groups.map((g) => (
+        <motion.section key={g.group} variants={rise}>
+          <h3 className={`mb-1 ${rowLabel}`}>{g.group}</h3>
+          <ul className="border-t border-white/10">
+            {g.items.map((c) => (
+              <li
+                key={c.code}
+                className="flex items-baseline justify-between gap-3 border-b border-white/10 py-1.5"
+              >
+                <span className="text-sm leading-snug text-white">{c.name}</span>
+                <span className="shrink-0 text-right font-mono text-[11px] text-white/45">{c.code}</span>
+              </li>
+            ))}
+          </ul>
+        </motion.section>
+      ))}
+    </motion.div>
   );
 }
