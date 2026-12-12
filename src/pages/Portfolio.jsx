@@ -123,12 +123,44 @@ export default function Portfolio() {
   // ── home → shelf ─────────────────────────────────────────
   const toShelf = async (key) => {
     const { linkId, linkIndex, items } = PAGES[key];
-    const from = homeRef.current?.getCase(linkId);
+    // Scrolled so far down (phones: the page scrolls below the slider) that
+    // much of the case is out of sight, the CD would take off from off screen
+    // and seem to pop up in the air. Then glide back to the top first, so the
+    // flight starts from the case in view. While at least 75% of it shows,
+    // the page stays where it is.
+    const seen = homeRef.current?.getCase(linkId);
+    const shown = seen
+      ? (Math.min(seen.cy + seen.H / 2, window.innerHeight) - Math.max(seen.cy - seen.H / 2, 0)) /
+        seen.H
+      : 1;
+    // The glide and the flight overlap, so it reads as one motion: the page
+    // is set up for the flight while it glides, and the CD takes off from
+    // where the case is while the glide is still finishing (its slow tail
+    // would read as a stop); the page settles underneath as it fades out.
+    const scrolled = shown < 0.75 ? window.scrollY : 0;
+    const gliding = scrolled > 0 && !reduceRef.current;
+    let glideNearlyDone = null;
+    if (gliding) {
+      glideNearlyDone = new Promise((resolve) => {
+        animate(scrolled, 0, {
+          duration: Math.min(0.5, 0.25 + scrolled / 2000),
+          ease: [0.45, 0, 0.25, 1],
+          onUpdate: (v) => {
+            window.scrollTo(0, v);
+            if (v <= Math.max(8, scrolled * 0.2)) resolve();
+          },
+          onComplete: resolve,
+        });
+      });
+    } else if (scrolled > 0) {
+      window.scrollTo(0, 0);
+    }
     shelfOpacity.set(PRE); // usually built already (see prewarm below)
     setChrome(false);
     setGhostId(linkId);
     setLayers({ home: true, page: key });
-    await nextFrames();
+    await Promise.all([nextFrames(), glideNearlyDone]);
+    const from = homeRef.current?.getCase(linkId);
 
     const shelfApi = shelfRef.current;
     shelfApi.jumpTo(linkId);
@@ -190,6 +222,10 @@ export default function Portfolio() {
     if (shelfApi && !reduceRef.current) await shelfApi.focusId(linkId);
     await nextFrames();
 
+    // Home always comes back scrolled to the top (on phones the page scrolls
+    // below the slider), so the CD lands on the slider where it's measured.
+    // Unseen: home is still invisible and the shelf is fixed to the screen.
+    window.scrollTo(0, 0);
     const from = shelfApi?.getSlot();
     const to = homeRef.current?.getCase(linkId);
 

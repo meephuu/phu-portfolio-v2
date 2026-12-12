@@ -25,7 +25,7 @@ const rise = {
  */
 const RAIL = 36 + 16; // × / link buttons column + gap
 
-export default function ProjectDetail({ item, width, height, onClose }) {
+export default function ProjectDetail({ item, width, height, offsetX = 0, onClose }) {
   const font = fontStyle(item.theme.font);
   const photos = item.photos ?? [];
   const hasList = Boolean(item.tools || item.courses);
@@ -51,8 +51,8 @@ export default function ProjectDetail({ item, width, height, onClose }) {
       aria-modal="false"
       aria-labelledby={`detail-${item.id}`}
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute left-1/2 top-1/2 text-left"
-      style={{ width, height, marginLeft: -width / 2, marginTop: -height / 2, zIndex: 2000 }}
+      className="absolute left-1/2 top-1/2 text-left [--title-max:56px] compact:[--title-max:34px]"
+      style={{ width, height, marginLeft: -width / 2 + offsetX, marginTop: -height / 2, zIndex: 2000 }}
       // No scale here: framer-motion runs `scale` in JS, and Safari redraws a
       // layer whose scale changes on every frame (the whole panel, photos and
       // all), which made opening a case stutter on iPhone / iPad.
@@ -68,7 +68,7 @@ export default function ProjectDetail({ item, width, height, onClose }) {
       >
         <div className="shrink-0" style={{ paddingRight: RAIL, minHeight: railH }}>
           <motion.header variants={rise} className="min-w-0">
-            <div className="mb-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">
+            <div className="mb-2 flex items-center gap-2 font-mono text-[11px] uppercase compact:mb-1 compact:text-[10px] tracking-[0.2em] text-white/50">
               <span
                 aria-hidden
                 className="inline-block h-3 w-1.5 rounded-[1px] ring-1 ring-white/20"
@@ -78,23 +78,38 @@ export default function ProjectDetail({ item, width, height, onClose }) {
             </div>
             <h2
               id={`detail-${item.id}`}
-              className="line-clamp-2 text-balance text-white"
-              style={{ ...font.css, fontSize: titleSize, lineHeight: 1.12, paddingBottom: "0.06em" }}
+              // No line-clamp on a title made of parts: Safari's clamp (an old
+              // -webkit-box layout) cuts text inside the parts' inline-flex box
+              // ("IN T…"), and the parts already wrap onto whole lines.
+              className={`${item.titleParts ? "" : "line-clamp-2 "}text-balance text-white`}
+              // compact: capped by --title-max (set on the panel)
+              style={{
+                ...font.css,
+                fontSize: `min(${titleSize}px, var(--title-max))`,
+                lineHeight: 1.12,
+                paddingBottom: "0.06em",
+              }}
             >
-              <TitleText text={item.title} accent={item.theme.accent} parts={item.titleParts} />
+              <TitleText text={item.title} accent={item.theme.accent} parts={item.titleParts} wrap />
             </h2>
           </motion.header>
   
-          {item.description && !hasVideos && (
+          {item.description && (
             <motion.p
               variants={rise}
-              className="mt-3 max-w-[60ch] text-sm leading-relaxed text-white/65"
+              className="mt-3 max-w-[60ch] text-sm leading-relaxed text-white/65 compact:mt-2 compact:text-xs"
             >
-              {item.description}
+              {/* phones show `shortDescription` instead, when an entry has one */}
+              <span className={item.shortDescription ? "max-md:hidden" : undefined}>
+                {item.description}
+              </span>
+              {item.shortDescription && (
+                <span className="hidden max-md:inline">{item.shortDescription}</span>
+              )}
             </motion.p>
           )}
   
-          {!hasList && !hasVideos && <Tags tags={item.tags} />}
+          {!hasList && <Tags tags={item.tags} />}
         </div>
 
         {item.tools && <ToolList tools={item.tools} />}
@@ -143,7 +158,7 @@ function PhotoRow({ photos, title }) {
   return (
     <motion.div
       variants={rise}
-      className="mt-5 grid min-h-0 flex-1 gap-3"
+      className="mt-5 grid min-h-0 flex-1 gap-3 compact:mt-3"
       style={{
         gridTemplateColumns: `repeat(${photos.length}, minmax(0, 1fr))`,
         gridTemplateRows: "minmax(0, 1fr)",
@@ -163,22 +178,16 @@ function PhotoRow({ photos, title }) {
 }
 
 /**
- * The description on top, then the photos beside the videos (thumbnail,
- * title, length and date, stacked); scrolls when it doesn't fit.
+ * The photos beside the videos (thumbnail, title, length and date,
+ * stacked); scrolls when it doesn't fit. (The description and tags sit
+ * under the title, as for every entry.)
  */
 function MediaBody({ item, photos }) {
   return (
-    <motion.div variants={list} className={`mt-4 min-h-0 flex-1 pr-1 ${scroll}`}>
-      {item.description && (
-        <motion.p variants={rise} className="max-w-[60ch] text-sm leading-relaxed text-white/65">
-          {item.description}
-        </motion.p>
-      )}
-      <Tags tags={item.tags} />
-
+    <motion.div variants={list} className={`mt-5 min-h-0 flex-1 pr-1 compact:mt-3 ${scroll}`}>
       {/* The slideshow has no height of its own beside the videos: it stretches
           to the video column's height, so both sides line up. */}
-      <div className="mt-5 grid gap-x-5 gap-y-4 sm:grid-cols-[1.1fr_1fr]">
+      <div className="grid gap-x-5 gap-y-4 sm:grid-cols-[1.1fr_1fr]">
         {photos.length > 0 && (
           <PhotoSlideshow
             photos={photos}
@@ -206,11 +215,11 @@ function MediaBody({ item, photos }) {
 function Tags({ tags }) {
   if (!tags?.length) return null;
   return (
-    <motion.ul variants={rise} className="mt-3 flex flex-wrap gap-1.5">
+    <motion.ul variants={rise} className="mt-3 flex flex-wrap gap-1.5 compact:mt-2 compact:gap-1">
       {tags.map((tag) => (
         <li
           key={tag}
-          className="rounded-full px-2.5 py-1 font-mono text-[11px] text-white/70 ring-1 ring-white/12"
+          className="rounded-full px-2.5 py-1 font-mono text-[11px] text-white/70 ring-1 ring-white/12 compact:px-2 compact:py-0.5 compact:text-[10px]"
         >
           {tag}
         </li>
@@ -243,10 +252,10 @@ function VideoCard({ video: v }) {
         </span>
       </span>
       <span className="min-w-0">
-        <span className="line-clamp-3 text-sm leading-snug text-white group-hover:underline group-hover:decoration-white/40 group-hover:underline-offset-2">
+        <span className="line-clamp-3 text-sm leading-snug text-white compact:text-xs group-hover:underline group-hover:decoration-white/40 group-hover:underline-offset-2">
           {v.title}
         </span>
-        <span className="mt-1.5 block font-mono text-[11px] text-white/45">
+        <span className="mt-1.5 block font-mono text-[11px] text-white/45 compact:text-[10px]">
           {v.duration} · {v.date}
         </span>
       </span>
@@ -271,8 +280,8 @@ function ToolList({ tools }) {
           variants={rise}
           className="grid items-baseline gap-x-4 gap-y-0.5 border-b border-white/10 py-2.5 sm:grid-cols-[minmax(7rem,10rem)_1fr]"
         >
-          <span className="text-sm text-white">{t.name}</span>
-          <span className="text-sm leading-snug text-white/60">{t.note}</span>
+          <span className="text-sm text-white compact:text-xs">{t.name}</span>
+          <span className="text-sm leading-snug text-white/60 compact:text-xs">{t.note}</span>
         </motion.li>
       ))}
     </motion.ul>
@@ -298,7 +307,7 @@ function CourseList({ groups }) {
                 key={c.code}
                 className="flex items-baseline justify-between gap-3 border-b border-white/10 py-1.5"
               >
-                <span className="text-sm leading-snug text-white">{c.name}</span>
+                <span className="text-sm leading-snug text-white compact:text-xs">{c.name}</span>
                 <span className="shrink-0 text-right font-mono text-[11px] text-white/45">{c.code}</span>
               </li>
             ))}

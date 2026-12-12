@@ -29,7 +29,8 @@ function CDCase({
   gap,
   gapPx,
   ghost = false,
-  shift,
+  shiftL,
+  shiftR,
   perspective,
   W,
   H,
@@ -50,9 +51,14 @@ function CDCase({
   // When a case is opened (openness → 1) the shelf parts around the detail
   // panel. The opened case joins the LEFT stack as its innermost case, so it
   // and everything left of it move one slot further left; then both sides
-  // slide outward by `shift`.
+  // slide outward: the left side by `shiftL`, the right side by `shiftR`
+  // (the same on wide screens; on phones the left side moves less, so the
+  // opened case stays in view beside the panel).
   const effOf = (d, o) => d - o * clamp(1 - d, 0, 1);
-  const xOf = (e, o) => xAt(e, step) + clamp(e * 3, -1, 1) * shift * o;
+  const xOf = (e, o) => {
+    const k = clamp(e * 3, -1, 1);
+    return xAt(e, step) + k * (k < 0 ? shiftL : shiftR) * o;
+  };
   const eff = useTransform([pos, openness], ([p, o]) => effOf(offsetOf(p), o));
 
   // `gap` (0..1) opens an empty slot at the center: everything else moves

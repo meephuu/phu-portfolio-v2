@@ -33,7 +33,7 @@ export const sections = [
     content: {
       eyebrow: "Hello, I'm",
       heading: "Phu",
-      tagline: "Phu Anuntaworasakul · Computer Engineering student at Chulalongkorn University",
+      tagline: "Phu Anuntaworasakul · Computer Engineering student",
       facts: [
         { label: "Now", value: "Open to software engineering internships" },
         { label: "Based in", value: "Bangkok, Thailand" },

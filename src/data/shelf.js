@@ -475,6 +475,9 @@ const projects = [
     tagline: "Camp web app, video editing and graphic design",
     description:
       "KUSAC is a club that offers numerous activities, allowing me to develop myself in various ways. I was a part of this club from 10th grade up to 12th and held the position of Head of the IT/Multimedia Department. I took part in a wide range of club activities throughout the year, including organizing overnight camps, day camps, Science Day booths, selling food at the annual school fair, and arranging midterm tutoring sessions.",
+    // shown instead of `description` on phones
+    shortDescription:
+      "Head of the IT/Multimedia Department from 10th to 12th grade, helping run camps, Science Day booths and tutoring sessions.",
     spine: "KUSAC IT & MEDIA",
     mark: "dot",
     tags: ["Graphic Design", "Video Editing"],
@@ -521,6 +524,9 @@ const projects = [
     tagline: "Head organizer for KUS Academic Club",
     description:
       "“Tutoring with SAC” is a KUSAC event that helps 9th graders prepare for their Mathematics and Science exams. As Head Organizer (Vice President of Activities), I planned the schedule and curriculum and prepared the slides, practice problems and study materials. Sessions had live lab demos, take-home exercises and Kahoot! quizzes. I also taught the Science sessions and made the promo videos, for 35 students per subject.",
+    // shown instead of `description` on phones
+    shortDescription:
+      "Head organizer of a KUSAC exam-prep event for 9th graders: I planned the curriculum, taught Science and made the promo videos.",
     spine: "tutoring with SAC",
     mark: "star",
     tags: ["Event Organizer", "Media"],

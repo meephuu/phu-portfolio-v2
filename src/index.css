@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* compact: touch devices (iPhone, iPad) and narrow windows. Used by the CD
+   detail panel to shrink its text so the photos get more room. */
+@custom-variant compact {
+  @media (hover: none) and (pointer: coarse), (max-width: 767px) {
+    @slot;
+  }
+}
+
 @theme {
   --font-sans: "Host Grotesk", ui-sans-serif, system-ui, sans-serif;
 }

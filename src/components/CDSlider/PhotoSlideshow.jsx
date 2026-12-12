@@ -27,7 +27,7 @@ export default function PhotoSlideshow({
   title,
   paper,
   variants,
-  className = "mt-5 min-h-0 flex-1",
+  className = "mt-5 min-h-0 flex-1 compact:mt-3",
   fit = "contain",
 }) {
   const cover = fit === "cover";

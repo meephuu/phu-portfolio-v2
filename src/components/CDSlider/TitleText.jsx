@@ -7,13 +7,22 @@ import { fontStyle } from "./fonts.js";
  *   [{ text, font?, color?, size? (em, default 1) }]
  * - `accent` (theme.accent): otherwise, the last word is printed in that color,
  *   e.g. "GitHub" cream + "Wrapped" amber.
+ * - `wrap`: the pieces may go onto more lines, each kept whole (the detail
+ *   panel's heading; on the case they stay on one line).
  */
-export default function TitleText({ text, accent, parts }) {
+export default function TitleText({ text, accent, parts, wrap = false }) {
   if (parts?.length) {
     // inline-flex + center: pieces of different sizes line up on their
     // middles (across the spine when it's vertical), not on one edge.
     return (
-      <span style={{ display: "inline-flex", alignItems: "center" }}>
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          flexWrap: wrap ? "wrap" : undefined,
+          columnGap: "0.22em",
+        }}
+      >
         {parts.map((p, i) => (
           <span
             key={i}
@@ -21,7 +30,7 @@ export default function TitleText({ text, accent, parts }) {
               ...(p.font ? fontStyle(p.font).css : null),
               color: p.color,
               fontSize: p.size ? `${p.size}em` : undefined,
-              marginInlineStart: i > 0 ? "0.22em" : undefined,
+              whiteSpace: wrap ? "nowrap" : undefined,
             }}
           >
             {p.text}

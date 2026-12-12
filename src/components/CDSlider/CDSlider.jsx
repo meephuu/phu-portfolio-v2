@@ -8,7 +8,7 @@ import {
 } from "framer-motion";
 import CDCase from "./CDCase.jsx";
 import ProjectDetail from "./ProjectDetail.jsx";
-import { clamp, loopOffset, reachAt, wrap } from "./math.js";
+import { clamp, detailPanelWidth, loopOffset, reachAt, wrap, xAt } from "./math.js";
 
 function useCaseSize() {
   const measure = () => {
@@ -115,8 +115,26 @@ export default function CDSlider({
   const gap = useMotionValue(0);
   const gapPx = W * 1.3;
 
-  const panelW = Math.round(clamp(vw * 0.46, 280, 640));
-  const shift = Math.max(0, panelW / 2 + W * 1.1 - step);
+  // Wide screens: the panel sits in the middle and both sides part evenly.
+  // Phones: there's no room for both, so the opened case stays in view at
+  // the left edge with the panel beside it, and the right side moves off
+  // screen. (The opened case joins the left stack at slot -1.)
+  let panelW, panelX, shiftL, shiftR;
+  if (vw < 640) {
+    // The opened case peeks in from the left edge: a quarter is off screen
+    // and the edge fade softens the next quarter, so about half shows clearly.
+    const caseX = -vw / 2 + W * 0.25; // opened case, from the center
+    const left = caseX + W / 2 + 22;
+    const right = vw / 2 - 18;
+    panelW = Math.round(right - left);
+    panelX = (left + right) / 2;
+    shiftL = Math.max(0, xAt(-1, step) - caseX);
+    shiftR = Math.max(0, right + W * 1.1 - xAt(1, step));
+  } else {
+    panelW = detailPanelWidth(vw);
+    panelX = 0;
+    shiftL = shiftR = Math.max(0, panelW / 2 + W * 1.1 - step);
+  }
 
   // ── Active item ──────────────────────────────────────────
   const [active, setActive] = useState(0);
@@ -382,7 +400,8 @@ export default function CDSlider({
             gap={gap}
             gapPx={gapPx}
             ghost={item.id === ghostId}
-            shift={shift}
+            shiftL={shiftL}
+            shiftR={shiftR}
             perspective={perspective}
             W={W}
             H={H}
@@ -401,6 +420,7 @@ export default function CDSlider({
             item={items[active]}
             width={panelW}
             height={H}
+            offsetX={panelX}
             onClose={close}
           />
         )}

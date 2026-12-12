@@ -42,6 +42,11 @@ export const xAt = (d, step) => {
   return Math.sign(d) * step * (MIN_SCALE * a + ERF_COEF * erf(K * a));
 };
 
+// Width of the opened CD's detail panel (shelf and Show all). Phones get
+// nearly the whole width, so the photos aren't tiny.
+export const detailPanelWidth = (vw) =>
+  Math.round(vw < 640 ? vw - 40 : clamp(vw * 0.46, 280, 640));
+
 // How many slots from center until a case reaches `px` from the middle.
 export const reachAt = (px, step) => {
   let lo = 0;

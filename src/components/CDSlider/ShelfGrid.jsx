@@ -4,7 +4,7 @@ import Mark from "./Mark.jsx";
 import ProjectDetail from "./ProjectDetail.jsx";
 import TitleText from "./TitleText.jsx";
 import { fontStyle } from "./fonts.js";
-import { clamp } from "./math.js";
+import { clamp, detailPanelWidth } from "./math.js";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -349,7 +349,7 @@ function DetailModal({ item, onClose }) {
   }, [onClose]);
 
   // Same panel size as on the shelf (CDSlider: panelW, case height H).
-  const width = Math.round(clamp(size.vw * 0.46, 280, 640));
+  const width = detailPanelWidth(size.vw);
   const height = Math.round(clamp(size.vh * 0.62, 300, 600));
 
   return (
