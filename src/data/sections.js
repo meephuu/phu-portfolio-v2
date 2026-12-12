@@ -151,7 +151,7 @@ export const sections = [
       ],
       groups: [
         {
-          label: "Off screen",
+          label: "Things I'm into",
           items: ["Gaming", "Music", "Gym", "Running", "Digital art", "Cooking"],
         },
       ],

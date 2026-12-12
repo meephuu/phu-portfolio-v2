@@ -5,6 +5,7 @@ import tiktokLogo from "../../assets/brand/tiktok.svg";
 import instagramLogo from "../../assets/brand/instagram.svg";
 import driveLogo from "../../assets/brand/googledrive.svg";
 import linkedinLogo from "../../assets/brand/linkedin.svg";
+import facebookLogo from "../../assets/brand/facebook.svg";
 
 // Brand logos are from Simple Icons (simpleicons.org, CC0), one-color SVGs.
 // They're drawn as a CSS mask so they take the button's icon color.
@@ -31,6 +32,7 @@ export const LINK_TYPES = {
     Icon: brand(instagramLogo),
   },
   linkedin: { bg: "#0a66c2", fg: "#ffffff", Icon: brand(linkedinLogo) },
+  facebook: { bg: "#0866ff", fg: "#ffffff", Icon: brand(facebookLogo) },
   email: { bg: "#ea4335", fg: "#ffffff", Icon: Mail },
   drive: { bg: "#1fa463", fg: "#ffffff", Icon: brand(driveLogo) },
   site: { bg: "#0f8f6a", fg: "#ffffff", Icon: Globe },
