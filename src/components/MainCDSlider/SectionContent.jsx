@@ -91,7 +91,7 @@ export default function SectionContent({ item, total, dir, vertical }) {
       </motion.h2>
 
       {content.tagline && (
-        <motion.p variants={rise} custom={custom} className="mt-3 text-lg text-white/80">
+        <motion.p variants={rise} custom={custom} className="mt-3 text-base text-white/80">
           {content.tagline}
         </motion.p>
       )}

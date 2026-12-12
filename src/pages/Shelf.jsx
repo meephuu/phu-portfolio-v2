@@ -83,10 +83,16 @@ export default function Shelf({
       )}
 
       {/* The shelf stays mounted under the grid (the page transition needs its
-          handle), just faded out and out of reach. */}
+          handle), just faded out and out of reach. Once faded it's hidden too,
+          so its GPU layers are let go while the grid scrolls. Opacity only:
+          a JS-driven scale made Safari redraw the whole 3D shelf every frame. */}
       <motion.div
         className="flex w-full flex-col items-center"
-        animate={{ opacity: grid ? 0 : 1, scale: grid ? 0.97 : 1 }}
+        animate={
+          grid
+            ? { opacity: 0, transitionEnd: { visibility: "hidden" } }
+            : { opacity: 1, visibility: "visible" }
+        }
         transition={{ duration: grid ? 0.3 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         style={{ pointerEvents: grid ? "none" : undefined }}
         inert={grid || undefined}

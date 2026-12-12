@@ -103,31 +103,53 @@ export default function ShelfGrid({ items, layout = "cases" }) {
 /**
  * "cards" entry (Projects): image on top, then title, tagline and tags.
  * The image is the project's first photo (TEMP stock photos for now, see
- * shelf.js); without one, its case colors and logo stand in.
+ * shelf.js); without one, its case colors and logo stand in. On hover the
+ * second photo fades in under a dark fade with "View project".
  */
+// Images and the fade overhang the box by 1px so no hairline of the box's
+// background shows at the rounded edge while they fade.
+const fill = "absolute -inset-px h-[calc(100%+2px)] w-[calc(100%+2px)]";
+
 function ImageCard({ item, onOpen }) {
   const [loaded, setLoaded] = useState(false);
-  const photo = item.photos?.[0];
+  const [photo, peek] = item.photos ?? [];
+  // tall screenshots: show their top, not the middle
+  const focus = item.photoFocus === "top" ? "object-top" : "";
   return (
     <button
       type="button"
       onClick={onOpen}
       className="group block w-full rounded-lg text-left outline-none focus-visible:ring-1 focus-visible:ring-white/40 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050505]"
     >
+      {/* isolate + translateZ: the rounded clip applies to the fading layers
+          too, instead of each being drawn on its own */}
       <div
-        className="relative aspect-[16/10] overflow-hidden rounded-lg ring-1 ring-white/10"
-        style={{ background: item.theme.paper }}
+        className="relative isolate aspect-video overflow-hidden rounded-lg ring-1 ring-white/10 [transform:translateZ(0)]"
+        // Behind a photo the box stays dark: a light case colour (e.g. Cloud IR
+        // Remote's white) would show as a bright hairline at the rounded edge.
+        style={{ background: photo ? "#0a0a0a" : item.theme.paper }}
       >
         {photo ? (
-          <img
-            src={photo}
-            alt=""
-            loading="lazy"
-            draggable={false}
-            onLoad={() => setLoaded(true)}
-            className="absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.04]"
-            style={{ opacity: loaded ? 1 : 0 }}
-          />
+          <>
+            <img
+              src={photo}
+              alt=""
+              loading="lazy"
+              draggable={false}
+              onLoad={() => setLoaded(true)}
+              className={`${fill} object-cover ${focus} transition-opacity duration-500 ease-out`}
+              style={{ opacity: loaded ? 1 : 0 }}
+            />
+            {peek && (
+              <img
+                src={peek}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                className={`${fill} object-cover ${focus} opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100`}
+              />
+            )}
+          </>
         ) : (
           <div
             className="absolute inset-0 grid place-items-center"
@@ -141,6 +163,14 @@ function ImageCard({ item, onOpen }) {
             />
           </div>
         )}
+        <div
+          aria-hidden
+          className={`pointer-events-none ${fill} flex items-end bg-gradient-to-t from-black/75 via-black/20 to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
+        >
+          <span className="translate-y-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
+            View project →
+          </span>
+        </div>
       </div>
       {/* title with the CD's spine colour as a small bar in front (fixed height, beside the first line), and the
           year small on the right */}
@@ -148,8 +178,8 @@ function ImageCard({ item, onOpen }) {
         <h3 className="flex gap-2.5 text-lg font-bold leading-tight text-white">
           <span
             aria-hidden
-            className="mt-[5px] h-3.5 w-1.5 shrink-0 self-start rounded-[2px] ring-1 ring-inset ring-white/15"
-            style={{ background: item.theme.paper }}
+            className="mt-[6px] h-3 w-1.5 shrink-0 self-start rounded-[1px] ring-1 ring-white/20"
+            style={{ background: item.theme.bar ?? item.theme.paper }}
           />
           {item.title}
         </h3>
@@ -324,7 +354,9 @@ function DetailModal({ item, onClose }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[5000] bg-black/80 backdrop-blur-sm"
+      // No backdrop blur: a full-screen blur, faded in, was very slow on iOS
+      // and barely showed through 85% black.
+      className="fixed inset-0 z-[5000] bg-black/85"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.25 } }}
       exit={{ opacity: 0, transition: { duration: 0.2 } }}

@@ -362,6 +362,7 @@ export default function MainCDSlider({
               W={W}
               H={H}
               T={T}
+              perspective={perspective}
               hoverIndex={hoverIndex}
               hoverLift={hoverLift}
               onHoverChange={onHoverChange}

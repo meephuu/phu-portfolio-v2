@@ -6,6 +6,10 @@ import { fontStyle } from "./fonts.js";
 import TitleText from "./TitleText.jsx";
 import { clamp, loopOffset, scaleAt, smoothstep, xAt } from "./math.js";
 
+// Covers this many slots or more from the center are printed without text
+// (see `detail` below).
+const DETAIL = 2.5;
+
 // 1 for the centered case, 0 once it's half a slot away.
 const centered = (d) => 1 - clamp(Math.abs(d) * 2, 0, 1);
 
@@ -53,23 +57,67 @@ function CDCase({
 
   // `gap` (0..1) opens an empty slot at the center: everything else moves
   // out by `gapPx`. Used while a CD is being put into / taken out of the shelf.
-  const x = useTransform([pos, openness, gap], ([p, o, g]) => {
+  const xFull = (p, o, g) => {
     const e = effOf(offsetOf(p), o);
     return xOf(e, o) + clamp(e * 2, -1, 1) * g * gapPx;
-  });
-  // The opened case sits slightly raised so you can tell which one is open.
-  const y = useTransform([pos, openness], ([p, o]) => -H * 0.03 * o * centered(offsetOf(p)));
-  const scale = useTransform(eff, (e) => scaleAt(Math.abs(e)));
+  };
   // While open, turn the parted cases to face the viewer straight on
   // (cancelling the perspective angle) so their covers don't swing into
   // the detail panel.
-  const rotateY = useTransform([pos, openness], ([p, o]) => {
+  const rotOf = (p, o) => {
     const e = effOf(offsetOf(p), o);
     const base = clamp(e * 5, -34, 34);
     if (o < 0.001) return base;
     const facing = (-Math.atan2(xOf(e, o), perspective) * 180) / Math.PI;
     return base * (1 - o) + facing * o;
+  };
+  // Smaller cases are pushed back in depth, not scaled: Safari redraws a
+  // layer at full detail whenever its x/y scale changes, so scaling every
+  // case on every frame made it repaint the whole shelf while it moved
+  // (smooth in Chrome, very laggy on iPhone / iPad).
+  //   translate(x, y, 0) scale(s) rotateY(r)
+  // looks exactly like (same perspective projection, point for point)
+  //   translate(x/s, y/s, P·(1 − 1/s)) scale3d(1, 1, 1/s) rotateY(r)
+  // and the second never changes the x/y scale. (scaleZ keeps the covers as
+  // deep as before: scale(s) never scaled depth.) framer-motion has no
+  // scaleZ, so the transform is written out here.
+  const transform = useTransform([pos, openness, gap], ([p, o, g]) => {
+    const s = scaleAt(Math.abs(effOf(offsetOf(p), o)));
+    // The opened case sits slightly raised so you can tell which one is open.
+    const y = -H * 0.03 * o * centered(offsetOf(p));
+    return (
+      `translate3d(${xFull(p, o, g) / s}px, ${y / s}px, ${perspective * (1 - 1 / s)}px) ` +
+      `scale3d(1, 1, ${1 / s}) rotateY(${rotOf(p, o)}deg)`
+    );
   });
+
+  // Which side cover faces the viewer. A cover facing away is hidden by
+  // backface-visibility, but the browser still keeps a full-size GPU layer
+  // for it; on iOS (3x pixels) those layers ran the shelf out of graphics
+  // memory and every animation stuttered. So the cover turned away is
+  // hidden outright (visibility: hidden, no layer drawn). `side` > 0: the
+  // back cover (left side) faces the viewer, < 0: the front cover does.
+  // A small band where both show covers the faces sitting off the case's
+  // center (they're edge-on there anyway). "inherit", not "visible", so a
+  // case that is hidden itself (too far out, or the transition's ghost)
+  // keeps its covers hidden too.
+  const SIDE_BAND = 0.06; // radians
+  const sideOf = (p, o, g) =>
+    (rotOf(p, o) * Math.PI) / 180 + Math.atan2(xFull(p, o, g), perspective);
+  // Safari redraws every face of the shelf on every frame while it moves, and
+  // the covers' printed text is most of that work (an iPad went from 34 to
+  // 59 fps without it). Far from the center a cover is seen almost edge-on,
+  // dimmed, and its text can't be read, so from DETAIL slots out only the
+  // paper is printed.
+  const detail = useTransform(eff, (e) =>
+    Math.abs(e) <= DETAIL ? "inherit" : "hidden",
+  );
+  const frontVis = useTransform([pos, openness, gap], ([p, o, g]) =>
+    sideOf(p, o, g) < SIDE_BAND ? "inherit" : "hidden",
+  );
+  const backVis = useTransform([pos, openness, gap], ([p, o, g]) =>
+    sideOf(p, o, g) > -SIDE_BAND ? "inherit" : "hidden",
+  );
   // Far cases fade out by darkening toward the background rather than with
   // opacity: opacity < 1 on a preserve-3d element flattens it (the side
   // covers vanish) and makes mobile Safari render it offscreen every frame.
@@ -85,7 +133,7 @@ function CDCase({
     const own = Math.min(0.5, Math.abs(e) * 0.07) + 0.25 * o * (1 - centered(d));
     return 1 - (1 - own) * (1 - fadeOf(e));
   });
-  const visibility = useTransform(eff, (e) => (Math.abs(e) > fadeEnd + 0.2 ? "hidden" : "visible"));
+  const visibility = useTransform(eff, (e) => (Math.abs(e) > fadeEnd + 0.2 ? "hidden" : "inherit"));
 
   const { theme } = item;
   const font = fontStyle(theme.font);
@@ -94,16 +142,13 @@ function CDCase({
   return (
     <motion.div
       data-slot={slot}
-      className="pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer"
+      className="cd-case pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer"
       style={{
         width: W,
         height: H,
         marginLeft: -W / 2,
         marginTop: -H / 2,
-        x,
-        y,
-        scale,
-        rotateY,
+        transform,
         zIndex,
         visibility: ghost ? "hidden" : visibility,
         transformStyle: "preserve-3d",
@@ -125,9 +170,10 @@ function CDCase({
         </div>
 
         {/* ── Front cover (right side of the box) ───────────── */}
-        <div
+        <motion.div
           className="case-plastic absolute top-0 overflow-hidden"
           style={{
+            visibility: frontVis,
             left: W,
             width: D,
             height: H,
@@ -147,7 +193,10 @@ function CDCase({
             }}
           >
             <div className="paper-grain absolute inset-0" />
-            <div className="relative flex h-full flex-col justify-between p-[7%]">
+            <motion.div
+              className="relative flex h-full flex-col justify-between p-[7%]"
+              style={{ visibility: detail }}
+            >
               <div
                 style={{
                   fontSize: D * (item.title.length > 20 ? 0.085 : 0.13) * (theme.titleScale ?? 1),
@@ -163,13 +212,13 @@ function CDCase({
                   style={{
                     fontFamily: "'JetBrains Mono', monospace",
                     fontSize: D * 0.035,
-                    opacity: 0.8,
+                    color: "color-mix(in srgb, currentColor 80%, transparent)",
                   }}
                 >
                   {[item.subtitle, item.year].filter(Boolean).join(" / ")}
                 </span>
               </div>
-            </div>
+            </motion.div>
           </div>
           <div
             className="pointer-events-none absolute inset-0"
@@ -179,12 +228,13 @@ function CDCase({
             }}
           />
           <FadeOverlay opacity={fade} />
-        </div>
+        </motion.div>
 
         {/* ── Back cover (left side of the box) ─────────────── */}
-        <div
+        <motion.div
           className="case-plastic absolute top-0 overflow-hidden"
           style={{
+            visibility: backVis,
             left: -D,
             width: D,
             height: H,
@@ -204,32 +254,36 @@ function CDCase({
             }}
           >
             <div className="paper-grain absolute inset-0" />
-            <div
+            <motion.div
               className="relative flex h-full flex-col justify-between p-[8%]"
-              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: D * 0.04 }}
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: D * 0.04,
+                visibility: detail,
+              }}
             >
               <ol className="space-y-[0.6em]">
                 {item.tags.map((tag, i) => (
                   <li key={tag} className="flex gap-[1em]">
-                    <span style={{ opacity: 0.55 }}>{String(i + 1).padStart(2, "0")}</span>
+                    <span style={{ color: "color-mix(in srgb, currentColor 55%, transparent)" }}>{String(i + 1).padStart(2, "0")}</span>
                     <span>{tag}</span>
                   </li>
                 ))}
               </ol>
               <div className="flex items-end justify-between">
-                <span style={{ opacity: 0.7 }}>
+                <span style={{ color: "color-mix(in srgb, currentColor 70%, transparent)" }}>
                   {item.kind} / {item.year}
                 </span>
                 <div className="barcode" style={{ width: D * 0.22, height: D * 0.08 }} />
               </div>
-            </div>
+            </motion.div>
           </div>
           <div
             className="pointer-events-none absolute inset-0"
             style={{ background: "linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.25))" }}
           />
           <FadeOverlay opacity={fade} />
-        </div>
+        </motion.div>
       </motion.div>
     </motion.div>
   );
@@ -244,12 +298,22 @@ export default memo(CDCase);
 /**
  * Darkens a face toward the page background. `willChange` gives it its own
  * GPU layer, so changing its opacity doesn't repaint the face every frame.
+ * While fully clear it's hidden, so it draws no layer: a full-size layer per
+ * face, kept for nothing on most cases, was a big part of the shelf's GPU
+ * memory on iOS.
  */
 function FadeOverlay({ opacity, radius = 0 }) {
+  const visibility = useTransform(opacity, (v) => (v < 0.003 ? "hidden" : "inherit"));
   return (
     <motion.div
       className="pointer-events-none absolute inset-0"
-      style={{ opacity, borderRadius: radius, background: "#050505", willChange: "opacity" }}
+      style={{
+        opacity,
+        visibility,
+        borderRadius: radius,
+        background: "#050505",
+        willChange: "opacity",
+      }}
     />
   );
 }

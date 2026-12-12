@@ -19,6 +19,7 @@ export default function CoverCase({
   W,
   H,
   T,
+  perspective,
   hoverIndex,
   hoverLift,
   onHoverChange,
@@ -27,20 +28,37 @@ export default function CoverCase({
   const L = vertical ? H : W;
   const d = useTransform(pos, (p) => index - p);
 
-  const along = useTransform(d, (v) => Math.sign(v) * L * poseAt(v, "along"));
-  // Hover lift (see MainCDSlider): only the case at `hoverIndex` is raised.
-  const y = useTransform([along, hoverIndex, hoverLift], ([a, hi, l]) =>
-    (vertical ? a : 0) + (hi === index ? l : 0),
-  );
-  const z = useTransform(d, (v) => L * poseAt(v, "z"));
-  const scale = useTransform(d, (v) => poseAt(v, "scale"));
+  // Smaller cases are pushed further back instead of scaled: Safari redraws a
+  // layer whenever its x/y scale changes, so scaling every case on every
+  // frame repainted them all while the slider moved (laggy on iPhone / iPad).
+  // Through the stage's perspective P,
+  //   translate(x, y, z) scale(s) rotate…
+  // looks exactly like (point for point)
+  //   translate(x/s, y/s, P − (P − z)/s) scale3d(1, 1, 1/s) rotate…
+  // which never changes the x/y scale. (scaleZ keeps the case as thick as
+  // before: scale(s) never scaled depth.) framer-motion has no scaleZ, so
+  // the transform is written out here. Reads pos, not `d`: see CDCase on
+  // transforms with more than one input.
   const lean = (v) => Math.sign(v) * poseAt(v, "angle");
-  // Above the center: top edge goes back (rotateX > 0). Left of center: left edge goes back (rotateY < 0).
-  const rotateX = useTransform(d, (v) => (vertical ? -lean(v) : 0) + poseAt(v, "lift"));
-  const rotateY = useTransform(d, (v) => (vertical ? 0 : lean(v)));
+  const transform = useTransform([pos, hoverIndex, hoverLift], ([p, hi, l]) => {
+    const v = index - p;
+    const s = poseAt(v, "scale");
+    const along = Math.sign(v) * L * poseAt(v, "along");
+    // Hover lift (see MainCDSlider): only the case at `hoverIndex` is raised.
+    const x = vertical ? 0 : along;
+    const y = (vertical ? along : 0) + (hi === index ? l : 0);
+    const z = L * poseAt(v, "z");
+    // Above the center: top edge goes back (rotateX > 0). Left of center: left edge goes back (rotateY < 0).
+    const rx = (vertical ? -lean(v) : 0) + poseAt(v, "lift");
+    const ry = vertical ? 0 : lean(v);
+    return (
+      `translate3d(${x / s}px, ${y / s}px, ${perspective - (perspective - z) / s}px) ` +
+      `scale3d(1, 1, ${1 / s}) rotateX(${rx}deg) rotateY(${ry}deg)`
+    );
+  });
   const shade = useTransform(d, (v) => poseAt(v, "shade"));
   const zIndex = useTransform(d, (v) => 100 - Math.round(Math.abs(v) * 10));
-  const visibility = useTransform(shade, (s) => (s > 0.995 ? "hidden" : "visible"));
+  const visibility = useTransform(shade, (s) => (s > 0.995 ? "hidden" : "inherit"));
 
   const radius = Math.max(3, H * 0.018);
   const face = (extra) => ({
@@ -62,12 +80,7 @@ export default function CoverCase({
         height: H,
         marginLeft: -W / 2,
         marginTop: -H / 2,
-        x: vertical ? 0 : along,
-        y,
-        z,
-        scale,
-        rotateX,
-        rotateY,
+        transform,
         zIndex,
         visibility: hidden ? "hidden" : visibility,
         transformStyle: "preserve-3d",
@@ -147,13 +160,21 @@ export default function CoverCase({
 /**
  * Darkens a face toward the background (see `shade` in SLOTS).
  * `willChange` gives it its own GPU layer, so changing its opacity doesn't
- * repaint the face underneath on every frame.
+ * repaint the face underneath on every frame. While fully clear it's hidden,
+ * so it doesn't keep a layer (GPU memory, which iOS has little of).
  */
 function Shade({ shade, radius = 0 }) {
+  const visibility = useTransform(shade, (v) => (v < 0.003 ? "hidden" : "inherit"));
   return (
     <motion.div
       className="pointer-events-none absolute inset-0"
-      style={{ opacity: shade, borderRadius: radius, background: "#050505", willChange: "opacity" }}
+      style={{
+        opacity: shade,
+        visibility,
+        borderRadius: radius,
+        background: "#050505",
+        willChange: "opacity",
+      }}
     />
   );
 }

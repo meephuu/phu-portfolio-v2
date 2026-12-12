@@ -42,7 +42,7 @@ export default function SpineFace({ item, W, H }) {
               fontFamily: "'JetBrains Mono', monospace",
               fontSize: W * 0.15,
               letterSpacing: "0.08em",
-              opacity: 0.8,
+              color: "color-mix(in srgb, currentColor 80%, transparent)",
             }}
           >
             {item.code ?? CODES[item.kind] ?? "PJ"}
@@ -62,7 +62,7 @@ export default function SpineFace({ item, W, H }) {
               <TitleText text={item.spine ?? item.title} accent={theme.accent} parts={item.titleParts} />
             </span>
             {item.subtitle && (
-              <span style={{ fontSize: "0.42em", opacity: 0.7 }}>{item.subtitle}</span>
+              <span style={{ fontSize: "0.42em", color: "color-mix(in srgb, currentColor 70%, transparent)" }}>{item.subtitle}</span>
             )}
           </div>
 
@@ -75,14 +75,14 @@ export default function SpineFace({ item, W, H }) {
                 fontFamily: "'JetBrains Mono', monospace",
                 fontSize: W * 0.14,
                 lineHeight: 1.15,
-                opacity: 0.8,
+                color: "color-mix(in srgb, currentColor 80%, transparent)",
               }}
             >
               {String(item.year)
                 .split("–")
                 .map((part, i) => (
                   <span key={i} className="flex flex-col items-center">
-                    {i > 0 && <span style={{ opacity: 0.55, lineHeight: 0.9 }}>–</span>}
+                    {i > 0 && <span style={{ color: "color-mix(in srgb, currentColor 55%, transparent)", lineHeight: 0.9 }}>–</span>}
                     {part}
                   </span>
                 ))}

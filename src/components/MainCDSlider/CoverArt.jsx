@@ -9,22 +9,22 @@ const PATTERNS = {
   sun: {
     background:
       "radial-gradient(circle at 72% 62%, currentColor 0 22%, transparent 22.4%)",
-    opacity: 0.16,
+    color: "color-mix(in srgb, currentColor 16%, transparent)",
   },
   rings: {
     background:
       "repeating-radial-gradient(circle at 85% 85%, currentColor 0 1px, transparent 1px 14px)",
-    opacity: 0.22,
+    color: "color-mix(in srgb, currentColor 22%, transparent)",
   },
   grid: {
     background:
       "linear-gradient(currentColor 1px, transparent 1px) 0 0 / 12.5% 12.5%, linear-gradient(90deg, currentColor 1px, transparent 1px) 0 0 / 12.5% 12.5%",
-    opacity: 0.12,
+    color: "color-mix(in srgb, currentColor 12%, transparent)",
   },
   stripes: {
     background:
       "repeating-linear-gradient(115deg, currentColor 0 2px, transparent 2px 18px)",
-    opacity: 0.1,
+    color: "color-mix(in srgb, currentColor 10%, transparent)",
   },
 };
 
@@ -44,7 +44,7 @@ export default function CoverArt({ item, total, size }) {
       <div className="paper-grain absolute inset-0" />
 
       <div className="relative flex h-full flex-col justify-between" style={{ padding: "8%" }}>
-        <div className="flex items-center justify-between" style={{ ...small, opacity: 0.8 }}>
+        <div className="flex items-center justify-between" style={{ ...small, color: "color-mix(in srgb, currentColor 80%, transparent)" }}>
           <span>
             {item.track} / {String(total).padStart(2, "0")}
           </span>
@@ -64,7 +64,7 @@ export default function CoverArt({ item, total, size }) {
 
         <div className="flex items-end justify-between">
           <Mark type={cover.mark} size={size * 0.1} />
-          <span style={{ ...small, opacity: 0.75 }}>{item.label}</span>
+          <span style={{ ...small, color: "color-mix(in srgb, currentColor 75%, transparent)" }}>{item.label}</span>
         </div>
       </div>
     </div>

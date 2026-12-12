@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { motion } from "framer-motion";
-import { X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { fontStyle } from "./fonts.js";
 import LinkButtons from "./LinkButtons.jsx";
 import TitleText from "./TitleText.jsx";
+import PhotoSlideshow from "./PhotoSlideshow.jsx";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -16,38 +16,20 @@ const rise = {
   show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } },
 };
 
-function Photo({ src, alt, paper }) {
-  const [loaded, setLoaded] = useState(false);
-  return (
-    <motion.div
-      variants={rise}
-      className="relative min-h-0 overflow-hidden rounded-md ring-1 ring-white/10"
-      style={{ background: paper }}
-    >
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        draggable={false}
-        onLoad={() => setLoaded(true)}
-        className="absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-700 ease-out hover:scale-[1.03]"
-        style={{ opacity: loaded ? 1 : 0 }}
-      />
-    </motion.div>
-  );
-}
-
 /**
  * Detail view shown in the gap when a CD is opened:
- * title, description, tags and a 2×2 photo grid (projects), or a list of
+ * title, description, tags and a photo slideshow or row (projects), or a list of
  * tools (skill CDs) / courses (the coursework CD) in place of tags + photos.
+ * An entry with videos gets a scrolling body instead: the description, then
+ * the slideshow beside the videos.
  */
 const RAIL = 36 + 16; // × / link buttons column + gap
 
 export default function ProjectDetail({ item, width, height, onClose }) {
   const font = fontStyle(item.theme.font);
-  const photos = (item.photos ?? []).slice(0, 4);
+  const photos = item.photos ?? [];
   const hasList = Boolean(item.tools || item.courses);
+  const hasVideos = item.videos?.length > 0;
 
   // The × + link buttons float over the top-right corner. The text block
   // beside them is kept at least as tall, so the photos (full width) always
@@ -71,9 +53,12 @@ export default function ProjectDetail({ item, width, height, onClose }) {
       onPointerDown={(e) => e.stopPropagation()}
       className="absolute left-1/2 top-1/2 text-left"
       style={{ width, height, marginLeft: -width / 2, marginTop: -height / 2, zIndex: 2000 }}
-      initial={{ opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1, transition: { duration: 0.45, ease, delay: 0.08 } }}
-      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.2, ease } }}
+      // No scale here: framer-motion runs `scale` in JS, and Safari redraws a
+      // layer whose scale changes on every frame (the whole panel, photos and
+      // all), which made opening a case stutter on iPhone / iPad.
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease, delay: 0.08 } }}
+      exit={{ opacity: 0, y: 6, transition: { duration: 0.2, ease } }}
     >
       <motion.div
         variants={list}
@@ -87,7 +72,7 @@ export default function ProjectDetail({ item, width, height, onClose }) {
               <span
                 aria-hidden
                 className="inline-block h-3 w-1.5 rounded-[1px] ring-1 ring-white/20"
-                style={{ background: item.theme.paper }}
+                style={{ background: item.theme.bar ?? item.theme.paper }}
               />
               {item.meta ?? `${item.kind} · ${item.year}`}
             </div>
@@ -100,7 +85,7 @@ export default function ProjectDetail({ item, width, height, onClose }) {
             </h2>
           </motion.header>
   
-          {item.description && (
+          {item.description && !hasVideos && (
             <motion.p
               variants={rise}
               className="mt-3 max-w-[60ch] text-sm leading-relaxed text-white/65"
@@ -109,38 +94,26 @@ export default function ProjectDetail({ item, width, height, onClose }) {
             </motion.p>
           )}
   
-          {!hasList && item.tags?.length > 0 && (
-            <motion.ul variants={rise} className="mt-3 flex flex-wrap gap-1.5">
-              {item.tags.map((tag) => (
-                <li
-                  key={tag}
-                  className="rounded-full px-2.5 py-1 font-mono text-[11px] text-white/70 ring-1 ring-white/12"
-                >
-                  {tag}
-                </li>
-              ))}
-            </motion.ul>
-          )}
+          {!hasList && !hasVideos && <Tags tags={item.tags} />}
         </div>
 
         {item.tools && <ToolList tools={item.tools} />}
         {item.courses && <CourseList groups={item.courses} />}
 
-        {photos.length > 0 && (
-          <motion.div
-            variants={list}
-            className="mt-5 grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-2.5"
-          >
-            {photos.map((src, i) => (
-              <Photo
-                key={src}
-                src={src}
-                alt={`${item.title} screenshot ${i + 1}`}
-                paper={item.theme.paper}
-              />
-            ))}
-          </motion.div>
-        )}
+        {hasVideos && <MediaBody item={item} photos={photos} />}
+
+        {photos.length > 0 &&
+          !hasVideos &&
+          (item.photoLayout === "row" ? (
+            <PhotoRow photos={photos} title={item.title} />
+          ) : (
+            <PhotoSlideshow
+              photos={photos}
+              title={item.title}
+              paper={item.theme.paper}
+              variants={rise}
+            />
+          ))}
       </motion.div>
 
       {/* × and the project's links, popping out underneath it */}
@@ -150,13 +123,134 @@ export default function ProjectDetail({ item, width, height, onClose }) {
           onClick={onClose}
           autoFocus
           aria-label="Close"
-          className="relative z-10 grid size-9 shrink-0 place-items-center rounded-full bg-black/40 text-white/60 ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+          className="relative z-10 grid size-9 shrink-0 place-items-center rounded-full bg-black/55 text-white/60 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
         >
           <X size={16} />
         </button>
         <LinkButtons links={item.links} />
       </div>
     </motion.section>
+  );
+}
+
+/**
+ * All photos at once, side by side across the full width (photoLayout:
+ * "row"), for a few tall screenshots that read better together than one at a
+ * time. When the panel is too short for their full height, their bottoms are
+ * cut off, never their sides.
+ */
+function PhotoRow({ photos, title }) {
+  return (
+    <motion.div
+      variants={rise}
+      className="mt-5 grid min-h-0 flex-1 gap-3"
+      style={{
+        gridTemplateColumns: `repeat(${photos.length}, minmax(0, 1fr))`,
+        gridTemplateRows: "minmax(0, 1fr)",
+      }}
+    >
+      {photos.map((src, i) => (
+        <img
+          key={src}
+          src={src}
+          alt={`${title} screenshot ${i + 1} of ${photos.length}`}
+          draggable={false}
+          className="h-auto max-h-full w-full self-start rounded-md object-cover object-top ring-1 ring-white/10"
+        />
+      ))}
+    </motion.div>
+  );
+}
+
+/**
+ * The description on top, then the photos beside the videos (thumbnail,
+ * title, length and date, stacked); scrolls when it doesn't fit.
+ */
+function MediaBody({ item, photos }) {
+  return (
+    <motion.div variants={list} className={`mt-4 min-h-0 flex-1 pr-1 ${scroll}`}>
+      {item.description && (
+        <motion.p variants={rise} className="max-w-[60ch] text-sm leading-relaxed text-white/65">
+          {item.description}
+        </motion.p>
+      )}
+      <Tags tags={item.tags} />
+
+      {/* The slideshow has no height of its own beside the videos: it stretches
+          to the video column's height, so both sides line up. */}
+      <div className="mt-5 grid gap-x-5 gap-y-4 sm:grid-cols-[1.1fr_1fr]">
+        {photos.length > 0 && (
+          <PhotoSlideshow
+            photos={photos}
+            title={item.title}
+            paper={item.theme.paper}
+            variants={rise}
+            className="aspect-[16/10] sm:aspect-auto sm:h-full"
+            fit={item.photoFit}
+          />
+        )}
+
+        <motion.ul variants={list} className="grid content-between gap-4" aria-label="Videos">
+          {item.videos.map((v) => (
+            <motion.li key={v.href} variants={rise}>
+              <VideoCard video={v} />
+            </motion.li>
+          ))}
+        </motion.ul>
+      </div>
+    </motion.div>
+  );
+}
+
+/** The tag pills. */
+function Tags({ tags }) {
+  if (!tags?.length) return null;
+  return (
+    <motion.ul variants={rise} className="mt-3 flex flex-wrap gap-1.5">
+      {tags.map((tag) => (
+        <li
+          key={tag}
+          className="rounded-full px-2.5 py-1 font-mono text-[11px] text-white/70 ring-1 ring-white/12"
+        >
+          {tag}
+        </li>
+      ))}
+    </motion.ul>
+  );
+}
+
+/** A video link: thumbnail beside its title, length and date. */
+function VideoCard({ video: v }) {
+  return (
+    <a
+      href={v.href}
+      target="_blank"
+      rel="noreferrer"
+      className="group flex items-start gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+    >
+      <span className="relative w-[48%] shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
+        <img
+          src={v.thumb}
+          alt=""
+          draggable={false}
+          className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+        <span className="absolute inset-0 grid place-items-center bg-black/0 transition-colors duration-200 group-hover:bg-black/35">
+          <Play
+            size={22}
+            className="fill-white text-white opacity-0 drop-shadow transition-opacity duration-200 group-hover:opacity-100"
+          />
+        </span>
+      </span>
+      <span className="min-w-0">
+        <span className="line-clamp-3 text-sm leading-snug text-white group-hover:underline group-hover:decoration-white/40 group-hover:underline-offset-2">
+          {v.title}
+        </span>
+        <span className="mt-1.5 block font-mono text-[11px] text-white/45">
+          {v.duration} · {v.date}
+        </span>
+      </span>
+    </a>
   );
 }
 
