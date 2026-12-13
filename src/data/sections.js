@@ -125,7 +125,7 @@ export const sections = [
     id: "work",
     track: "04",
     label: "Projects & Experience",
-    link: { to: "/shelf", label: "Open Projects & Experience" },
+    link: { to: "/projects", label: "Open Projects & Experience" },
     cover: {
       image: projectsCover,
       fit: "fill",

@@ -21,7 +21,7 @@ const shelfEntries = (n) =>
       title: it.title,
       meta: it.year,
       note: it.tagline ?? capitalize(it.kind),
-      to: "/shelf",
+      to: "/projects",
       state: { fromHome: true, open: it.id },
     }));
 

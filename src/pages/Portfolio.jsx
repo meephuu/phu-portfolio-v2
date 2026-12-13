@@ -21,7 +21,7 @@ import { skillShelf } from "../data/skills.js";
 // The shelf pages. Each is reached from one home section, whose CD goes into
 // that page's shelf (same id on both sides: `linkId`).
 const PAGES = {
-  shelf: { path: "/shelf", linkId: "work", items: shelf, showAll: "cards" },
+  shelf: { path: "/projects", linkId: "work", items: shelf, showAll: "cards" },
   // The skills shelf has ends instead of looping (the user's choice).
   skills: { path: "/skills", linkId: "skills", items: skillShelf, loop: false, showAll: "cases" },
 };
@@ -49,7 +49,7 @@ const nextFrames = () =>
   new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 /**
- * Home ("/") and the shelf pages ("/shelf", "/skills") with the CD transition
+ * Home ("/") and the shelf pages ("/projects", "/skills") with the CD transition
  * between them. Below, "the shelf" is whichever shelf page is involved and
  * "Projects" its linked home section.
  *
@@ -332,7 +332,7 @@ export default function Portfolio() {
   }, [prewarm, busy, view, shelfOpacity]);
 
   // Came from the home page's arrow → step back in history, so the browser's
-  // Back/Forward stay in step. Opened /shelf directly → push home instead.
+  // Back/Forward stay in step. Opened /projects directly → push home instead.
   const goHome = () => {
     if (location.state?.fromHome) navigate(-1);
     else navigate("/");

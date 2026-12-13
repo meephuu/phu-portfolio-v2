@@ -8,7 +8,7 @@ const pill =
   "group absolute top-5 z-[4000] flex items-center gap-2 rounded-full px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white/60 outline-none ring-1 ring-white/15 transition-colors hover:text-white hover:ring-white/35 focus-visible:ring-white/60 md:top-8";
 
 /**
- * A CD spine shelf page: Projects & Experience (/shelf) or Skills (/skills).
+ * A CD spine shelf page: Projects & Experience (/projects) or Skills (/skills).
  * Props come from Portfolio (page transition):
  * - items:   the shelf entries (src/data/shelf.js or src/data/skills.js)
  * - loop:    whether the shelf loops (Skills doesn't)

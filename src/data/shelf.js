@@ -54,6 +54,8 @@ import daylightTasks from "../assets/projects/daylight/tasks.webp";
 import munchyLogo from "../assets/logos/munchy.png";
 import handheldLogo from "../assets/logos/handheld.png";
 import handheldHome from "../assets/projects/handheld/home.webp";
+import handheldEnchanted from "../assets/projects/handheld/enchanted.webp";
+import handheldAirDraw from "../assets/projects/handheld/air-draw.webp";
 import cloudIrDashboard from "../assets/projects/cloud-ir-remote/dashboard.webp";
 import cloudIrRealLife from "../assets/projects/cloud-ir-remote/real-life.webp";
 import cloudIrWiring from "../assets/projects/cloud-ir-remote/wiring.webp";
@@ -227,8 +229,7 @@ const projects = [
     year: "2026",
     title: "Handheld",
     logo: handheldLogo,
-    // TEMP: only the home page so far; the user adds the other screens
-    photos: [handheldHome],
+    photos: [handheldAirDraw, handheldEnchanted, handheldHome],
     tagline: "Browser games you play with hand gestures",
     description:
       "Handheld is a set of browser games you play with your hands through the camera, from slicing fruit to casting spells. Hand tracking runs on your device, so there is nothing to install and the video stays private.",
