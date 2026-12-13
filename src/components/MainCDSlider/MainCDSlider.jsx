@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, animate, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import CoverCase from "./CoverCase.jsx";
+import SectionIndicator from "./SectionIndicator.jsx";
 import SectionContent from "./SectionContent.jsx";
 import { clamp } from "../CDSlider/math.js";
 import { CENTER_LIFT } from "./pose.js";
@@ -11,7 +12,6 @@ const DESKTOP_QUERY = "(min-width: 768px)";
 const FLOAT_UP = { duration: 0.45, ease: [0.22, 1, 0.36, 1] };
 const FLOAT_DOWN = { duration: 0.4, ease: [0.4, 0, 0.2, 1] };
 const FLOAT = 0.022; // × case height
-
 function useIsDesktop() {
   return useSyncExternalStore(
     (cb) => {
@@ -124,7 +124,6 @@ export default function MainCDSlider({
   useEffect(() => {
     if (hoverIndex.get() !== -1 && hoverIndex.get() !== active) animate(hoverLift, 0, FLOAT_DOWN);
   }, [active, hoverIndex, hoverLift]);
-
   // ── Page transition hook-up ──────────────────────────────
   // Where the case for `id` is drawn, if it's the centered one.
   const stageRef = useRef(null);
@@ -281,6 +280,12 @@ export default function MainCDSlider({
   // then the content. Known in JS so the content can share the CD's vanishing point.
   const stageW = Math.round(W * 1.2);
   const gap = vw >= 1024 ? 56 : 40;
+  // Free space left of the case: the row's side margin (the content column is
+  // 544px, 34rem) plus the stage's own margin around the case.
+  const caseInset = (stageW - W) / 2;
+  const room = Math.max(40, (vw - (stageW + gap + 544)) / 2) + caseInset;
+  // Where the track list's right edge sits, from the stage's left edge.
+  const listEdge = caseInset - Math.min(32, room * 0.15);
 
   return (
     <section
@@ -297,6 +302,33 @@ export default function MainCDSlider({
         className="relative flex flex-col pt-6 md:h-svh md:shrink-0 md:pt-0"
         style={{ width: vertical ? stageW : undefined }}
       >
+        {vertical ? (
+          <SectionIndicator
+            items={items}
+            active={active}
+            onSelect={goTo}
+            // Full height, so 50% is the case's middle. Only the rows take
+            // clicks.
+            className="pointer-events-none absolute inset-y-0 z-10 flex items-center"
+            // Its right edge stops short of the case's left side. Tipped like
+            // the centered case and seen from the same viewpoint (the content
+            // column below does the same from the other side).
+            style={{
+              right: `calc(100% - ${listEdge}px)`,
+              transform: `perspective(${perspective}px) rotateX(${CENTER_LIFT}deg)`,
+              transformOrigin: `calc(100% + ${stageW / 2 - listEdge}px) 50%`,
+            }}
+          />
+        ) : (
+          // Phone: at the top of the page, in the empty strip above the case.
+          <SectionIndicator
+            items={items}
+            active={active}
+            onSelect={goTo}
+            horizontal
+            className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-10 flex justify-center"
+          />
+        )}
         {/* soft light behind the centered case. Lives outside the clipped
             stage so its edges fade out instead of being cut off by the stage. */}
         <div
@@ -380,14 +412,15 @@ export default function MainCDSlider({
           the same vanishing point as the case, like the CD's surface carrying on
           to the right. Vertically both are centered in the row, so 50% lines up. */}
       <div
-        className="relative px-6 pb-16 pt-6 md:w-[34rem] md:min-w-0 md:shrink md:px-0 md:py-16"
+        className="relative px-6 pb-16 md:w-[34rem] md:min-w-0 md:shrink md:px-0 md:py-16"
         style={
           vertical
             ? {
                 transform: `perspective(${perspective}px) rotateX(${CENTER_LIFT}deg)`,
                 transformOrigin: `${-(stageW / 2 + gap)}px 50%`,
               }
-            : undefined
+            : // Phone: the stage leaves room under the case; pull the text up into it.
+              { marginTop: -Math.round(H * 0.06) }
         }
       >
         <AnimatePresence mode="wait" custom={{ dir, vertical }} initial={false}>

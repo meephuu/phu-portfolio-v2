@@ -43,6 +43,14 @@ const FONTS = {
     scale: 0.66,
     em: 0.34,
   },
+  // Projects & Experience: the very tall condensed face on its cover
+  sixcaps: {
+    fontFamily: "'Six Caps', sans-serif",
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    scale: 0.66,
+    em: 0.28,
+  },
   climate: { fontFamily: "'Climate Crisis', sans-serif", scale: 0.36, em: 0.78 },
   schibsted: {
     fontFamily: "'Schibsted Grotesk', sans-serif",

@@ -6,6 +6,10 @@
 // cover.ink:     text color on the insert
 // cover.mark:    "wave" | "circle" | "star" | "dot" | "none"
 // cover.pattern: "sun" | "rings" | "grid" | "stripes" | "none" (printed decoration)
+// cover.image:   optional finished artwork (square); replaces the printed type.
+//                paper is still used as the track swatch beside the content.
+// cover.fit:     optional "fill" stretches the whole image onto the insert
+//                (a little wider than tall); default crops it to fill.
 //
 // content (all optional except heading):
 //   eyebrow, heading, tagline, body: [paragraphs],
@@ -17,12 +21,19 @@
 // link (optional): { to, label } → a ↗ arrow after the heading that opens
 //   the section's own page (with the CD-into-the-shelf transition).
 
+import introCover from "../assets/covers/intro.webp";
+import aboutCover from "../assets/covers/about.webp";
+import skillsCover from "../assets/covers/skills.webp";
+import projectsCover from "../assets/covers/projects.webp";
+import beyondCover from "../assets/covers/beyond.webp";
+
 export const sections = [
   {
-    id: "hero",
+    id: "intro",
     track: "01",
-    label: "Hero",
+    label: "Intro",
     cover: {
+      image: introCover,
       title: "phu.",
       font: "hand",
       paper: "linear-gradient(160deg,#f4f0e7,#e4dccb)",
@@ -45,9 +56,10 @@ export const sections = [
     track: "02",
     label: "About me",
     cover: {
+      image: aboutCover,
       title: "About me",
       font: "serif",
-      paper: "linear-gradient(170deg,#e9c46a 0%,#d98e3a 55%,#b4532a 100%)",
+      paper: "linear-gradient(170deg,#fcb52a 0%,#fda44a 100%)",
       ink: "#3a1a0a",
       mark: "star",
       pattern: "rings",
@@ -80,10 +92,11 @@ export const sections = [
     label: "Skills",
     link: { to: "/skills", label: "Open Skills" },
     cover: {
+      image: skillsCover,
       title: "Skills",
       font: "grotesk",
-      paper: "linear-gradient(180deg,#22264d,#14162e)",
-      ink: "#a9c4ff",
+      paper: "linear-gradient(180deg,#1f45d6,#1638c4)",
+      ink: "#ffffff",
       mark: "dot",
       pattern: "grid",
     },
@@ -114,10 +127,13 @@ export const sections = [
     label: "Projects & Experience",
     link: { to: "/shelf", label: "Open Projects & Experience" },
     cover: {
+      image: projectsCover,
+      fit: "fill",
       title: "Projects & Experience",
-      font: "mono",
-      paper: "linear-gradient(180deg,#9fb8d6 0%,#d7e2ee 50%,#1f2a3a 100%)",
-      ink: "#0f1824",
+      font: "sixcaps",
+      // the cover's red paper, with its black type
+      paper: "linear-gradient(180deg,#ad2626 0%,#a22323 100%)",
+      ink: "#0a0203",
       mark: "wave",
       pattern: "stripes",
     },
@@ -136,8 +152,9 @@ export const sections = [
     track: "05",
     label: "Beyond the code",
     cover: {
+      image: beyondCover,
       title: "Beyond the code",
-      font: "hand",
+      font: "serif",
       paper: "linear-gradient(180deg,#7a9a63,#4f6d40)",
       ink: "#eef3d9",
       mark: "star",

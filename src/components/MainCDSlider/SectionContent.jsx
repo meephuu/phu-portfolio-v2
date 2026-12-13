@@ -1,8 +1,10 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { ARRIVE_DELAY } from "./pose.js";
 import { Link } from "react-router-dom";
 import { fontStyle } from "../CDSlider/fonts.js";
 import { shelf } from "../../data/shelf.js";
 import { LINK_TYPES, FALLBACK } from "../CDSlider/linkTypes.jsx";
+import BlockArrow from "../CDSlider/BlockArrow.jsx";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -55,6 +57,8 @@ export default function SectionContent({ item, total, dir, vertical }) {
   const custom = { dir, vertical };
   // Mono covers use tiny tracked-out caps; too wide for a big heading.
   const headingFont = cover.font === "mono" ? fontStyle("grotesk").css : font.css;
+  // Six Caps is so narrow that it looks small at the usual heading size.
+  const headingSize = cover.font === "sixcaps" ? "clamp(3rem, 7vw, 5.5rem)" : "clamp(2.5rem, 6vw, 4.75rem)";
 
   return (
     <motion.div
@@ -85,7 +89,7 @@ export default function SectionContent({ item, total, dir, vertical }) {
         variants={rise}
         custom={custom}
         className="text-balance text-white"
-        style={{ ...headingFont, fontSize: "clamp(2.5rem, 6vw, 4.75rem)", lineHeight: 0.95 }}
+        style={{ ...headingFont, fontSize: headingSize, lineHeight: 0.95 }}
       >
         {item.link ? <LinkedHeading text={content.heading} link={item.link} /> : content.heading}
       </motion.h2>
@@ -202,43 +206,45 @@ export default function SectionContent({ item, total, dir, vertical }) {
 }
 
 /**
- * Heading with a ↗ arrow after it that opens the section's own page.
+ * Heading with a ↗ arrow after it that opens the section's own page. The
+ * whole heading is the link: hovering the text or the arrow dims it and
+ * moves the arrow out. Only the arrow nudges on arrival.
  * The last word and the arrow are kept together so the arrow never wraps
  * onto a line of its own.
  */
 function LinkedHeading({ text, link }) {
+  const reduceMotion = useReducedMotion();
   const words = text.split(" ");
   const last = words.pop();
+  // Mounts each time the section is arrived at (keyed by section), so the
+  // nudge plays then, once the slide settles: out along ↗ twice, to show
+  // the section opens a page.
+  const nudge = reduceMotion
+    ? undefined
+    : {
+        x: ["0em", "0.14em", "0em", "0.06em", "0em"],
+        y: ["0em", "-0.14em", "0em", "-0.06em", "0em"],
+      };
   return (
-    <>
+    <Link
+      to={link.to}
+      state={{ fromHome: true }}
+      aria-label={link.label}
+      className="group rounded-md text-white outline-none transition-colors hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/50"
+    >
       {words.length > 0 && `${words.join(" ")} `}
       <span className="whitespace-nowrap">
         {last}
-        <Link
-          to={link.to}
-          state={{ fromHome: true }}
-          aria-label={link.label}
-          className="group ml-[0.22em] inline-block rounded-md align-[-0.02em] text-white outline-none transition-colors hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/50"
+        <motion.span
+          className="ml-[0.22em] inline-block align-[-0.02em]"
+          animate={nudge}
+          transition={{ delay: ARRIVE_DELAY, duration: 0.9, times: [0, 0.28, 0.55, 0.77, 1], ease: "easeInOut" }}
         >
           <BlockArrow
             className="h-[0.66em] w-[0.66em] transition-transform duration-300 ease-out group-hover:-translate-y-[0.07em] group-hover:translate-x-[0.07em]"
           />
-        </Link>
+        </motion.span>
       </span>
-    </>
-  );
-}
-
-/**
- * ↗ as one solid shape with sharp corners (proportions from the user's
- * sketch): an L-shaped head and a shaft of the same thickness (18), the
- * tail ending in a square corner (flat bottom, flat left side) that mirrors
- * the head. Symmetric about the diagonal x + y = 100.
- */
-function BlockArrow({ className }) {
-  return (
-    <svg viewBox="10 10 80 80" fill="currentColor" aria-hidden className={className}>
-      <polygon points="14,12 88,12 88,86 70,86 70,42.73 24.73,88 12,88 12,75.27 57.27,30 14,30" />
-    </svg>
+    </Link>
   );
 }

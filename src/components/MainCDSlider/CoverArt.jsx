@@ -35,6 +35,21 @@ export default function CoverArt({ item, total, size }) {
   const pattern = PATTERNS[cover.pattern];
   const small = { fontFamily: "'JetBrains Mono', monospace", fontSize: size * 0.034 };
 
+  // A finished cover image already carries its own type, track and mark.
+  if (cover.image) {
+    return (
+      <div className="absolute inset-0 overflow-hidden" style={{ background: cover.paper }}>
+        <img
+          src={cover.image}
+          alt=""
+          draggable={false}
+          decoding="async"
+          className={`absolute inset-0 h-full w-full select-none ${cover.fit === "fill" ? "object-fill" : "object-cover"}`}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className="absolute inset-0 overflow-hidden"

@@ -37,7 +37,7 @@ const sectionCD = {
   code: home.track,
   title: "Skills",
   year: "phu.",
-  mark: home.cover.mark,
+  mark: "none", // no icon on this spine
   tags: ["Skills", "Tools", "Coursework"],
   theme: { font: home.cover.font, paper: home.cover.paper, ink: home.cover.ink },
 };

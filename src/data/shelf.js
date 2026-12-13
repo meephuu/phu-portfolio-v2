@@ -139,10 +139,9 @@ const sectionCD = {
   id: work.id,
   kind: "section",
   code: work.track,
-  title: "Projects",
-  subtitle: "& Experience",
+  title: "Projects & Experience", // one size on the spine (a subtitle prints smaller)
   year: "phu.",
-  mark: work.cover.mark,
+  mark: "none", // no icon on this spine
   tags: ["Projects", "Experience", "Index"],
   theme: { font: work.cover.font, paper: work.cover.paper, ink: work.cover.ink },
 };

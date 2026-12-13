@@ -31,3 +31,7 @@ export const poseAt = (d, key) => {
 
 // How far the centered case tips up (deg). The desktop content panel uses it too.
 export const CENTER_LIFT = SLOTS[0].lift;
+
+// Seconds after landing on a linked section before its heading arrow nudges
+// (SectionContent): the slide has settled by then.
+export const ARRIVE_DELAY = 0.45;

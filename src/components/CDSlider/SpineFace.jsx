@@ -1,6 +1,7 @@
 import Mark from "./Mark.jsx";
 import { fontStyle } from "./fonts.js";
 import TitleText from "./TitleText.jsx";
+import BlockArrow from "./BlockArrow.jsx";
 
 // Clear plastic gloss that sits on top of every printed insert.
 const GLOSS =
@@ -63,6 +64,12 @@ export default function SpineFace({ item, W, H }) {
             </span>
             {item.subtitle && (
               <span style={{ fontSize: "0.42em", color: "color-mix(in srgb, currentColor 70%, transparent)" }}>{item.subtitle}</span>
+            )}
+            {/* Section spines go back home when clicked: the home page's ↗
+                turned to ↖. Upright, since an svg isn't rotated with
+                the vertical text. */}
+            {item.kind === "section" && (
+              <BlockArrow className="shrink-0" style={{ width: "0.6em", height: "0.6em", transform: "rotate(-90deg)" }} />
             )}
           </div>
 
