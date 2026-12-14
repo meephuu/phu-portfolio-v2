@@ -1,4 +1,5 @@
 import CoverArt from "./CoverArt.jsx";
+import Sticker from "./Sticker.jsx";
 
 /**
  * The front of a jewel case seen face-on: printed insert, hinge strip and
@@ -41,6 +42,9 @@ export default function CaseFront({ item, total, W, H, radius }) {
         className="case-glass pointer-events-none absolute inset-0"
         style={{ borderRadius: radius }}
       />
+
+      {/* masking tape on the shrink-wrap: this case opens a page */}
+      {item.sticker && item.link && <Sticker sticker={item.sticker} link={item.link} H={H} />}
     </>
   );
 }

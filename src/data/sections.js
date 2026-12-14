@@ -20,6 +20,8 @@
 //
 // link (optional): { to, label } → a ↗ arrow after the heading that opens
 //   the section's own page (with the CD-into-the-shelf transition).
+// sticker (optional, needs link): { corner: "tr" | "br", note } → a strip of
+//   masking tape on the case: "OPEN ↗ · <count> <note>" (Sticker.jsx).
 
 import introCover from "../assets/covers/intro.webp";
 import aboutCover from "../assets/covers/about.webp";
@@ -91,6 +93,7 @@ export const sections = [
     track: "03",
     label: "Skills",
     link: { to: "/skills", label: "Open Skills" },
+    sticker: { corner: "tr", note: "volumes" },
     cover: {
       image: skillsCover,
       title: "Skills",
@@ -126,6 +129,7 @@ export const sections = [
     track: "04",
     label: "Projects & Experience",
     link: { to: "/projects", label: "Open Projects & Experience" },
+    sticker: { corner: "br", note: "projects" },
     cover: {
       image: projectsCover,
       fit: "fill",
